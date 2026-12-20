@@ -836,7 +836,8 @@ $('sug').addEventListener('click',e=>{const b=e.target.closest('[data-s]');if(!b
 $('ticket').addEventListener('click',e=>{if(e.target.closest('[data-inv]'))openFlow(1)});
 $('recipes').addEventListener('click',e=>{const b=e.target.closest('[data-rcp]');if(!b)return;const r=recBy(b.dataset.rcp);
  openSheet(`${shHead(esc(r.n),`${r.tup} tuppers · ${th(r.pt.k)} kcal y ${Math.round(r.pt.p)} g de proteína cada uno`)}<div class="list">${r.ing.map(x=>`<div><span class="sp">${esc(x.n)}</span><span class="sm mute num">${kg(x.gr)}</span></div>`).join('')}</div>
-  <button class="ghost" style="width:100%;margin-top:16px;color:var(--warmt)" data-f="del">Borrar receta y devolver ingredientes</button>`,b2=>{if(b2.dataset.f!=='del')return;
+  <button class="big" data-f="edit">Editar receta</button>
+  <button class="ghost" style="width:100%;margin-top:6px;color:var(--warmt)" data-f="del">Borrar receta y devolver ingredientes</button>`,b2=>{if(b2.dataset.f==='edit'){closeSheet();return editRec(r)}if(b2.dataset.f!=='del')return;
   r.ing.forEach(x=>{const it=S.inv.find(i=>i.id===x.i);if(it)it.left=Math.min(it.q,it.left+x.gr)});for(const k in S.wk)S.wk[k]=S.wk[k].map(v=>v&&v.r===r.id?null:v);S.rec=S.rec.filter(x=>x!==r);closeSheet();commit();toast('Receta borrada')})});
 $('dishSort').addEventListener('click',e=>{const b=e.target.closest('[data-ds]');if(b){dsort=+b.dataset.ds;drawComida()}});
 $('dishes').addEventListener('click',e=>{const b=e.target.closest('[data-rep]');if(b)repeat(b.dataset.rep)});
@@ -857,6 +858,8 @@ const lvi=(x,g)=>{const L=LV(x);let b=0;L.forEach((v,i)=>{if(Math.abs(v[0]-g)<Ma
 const kg=g=>g>=1000?fmt(+(g/1000).toFixed(2))+' kg':Math.round(g)+' g';
 let fl={step:1,name:'',ing:{},tup:4,sel:null,wm:null};
 const invBy=id=>S.inv.find(x=>x.id===id);
+const editRec=r=>{fl.edit=r.id;fl.name=r.n;fl.tup=r.tup;fl.ing={};fl.q='';r.ing.forEach(x=>{if(invBy(x.i))fl.ing[x.i]=(fl.ing[x.i]||0)+x.gr});openFlow(2)};
+const endEdit=()=>{if(fl.edit){fl.edit=null;fl.name='';fl.ing={};fl.tup=4}};
 const macros=()=>{const t=Z();for(const[id,g]of Object.entries(fl.ing)){const x=invBy(id);if(x)add(t,x,g/100)}return t};
 const repeat=id=>{const r=recBy(id);if(!r)return;const av=invAvail();fl.name=r.n;fl.tup=r.tup;fl.ing={};let n=0;
  r.ing.forEach(x=>{const a=x.n.toLowerCase(),it=av.find(i=>i.n.toLowerCase()===a)||av.find(i=>i.n.toLowerCase().split(' ')[0]===a.split(' ')[0]);if(it&&!(it.id in fl.ing)){fl.ing[it.id]=LV(it)[lvi(it,x.gr)][0];n++}});
@@ -888,8 +891,9 @@ const invSheet=it=>openSheet(`${shHead(it?'Producto':'Añadir producto',it?'':'L
 const s2=()=>{const T0=TGT(),t=macros(),pt={k:t.k/fl.tup,p:t.p/fl.tup,c:t.c/fl.tup,g:t.g/fl.tup},r=pt.k/T0,need=Math.round(T0-pt.k),alt=Math.max(1,Math.round(t.k/T0));
  const msg=!Object.keys(fl.ing).length?'Añade ingredientes del inventario.':r<.9?`Te quedas corto: ${th(need)} kcal por debajo de lo que necesita cada comida. ${alt<fl.tup?`Reparte en ${alt} tuppers o añade más hidratos.`:'Añade más hidratos o grasa.'}`:r>1.15?`Va sobrado: ${th(-need)} kcal por encima. Puedes repartir en ${alt} tuppers.`:'Bien ajustado a tu objetivo por comida.';
  const avail=invAvail().filter(x=>!(x.id in fl.ing)),m=planWeek(),nth=S.rec.filter(x=>x.d===m).length+1,ideas=dishes().filter(d=>d.w>=5&&!d.fr).sort((a,b)=>b.w-a.w).slice(0,3);
- return`${stepsHd()}<header class="top"><div><p>Receta ${nth} de la semana</p><h1>Nueva receta</h1></div></header>
- ${ideas.length?`<div class="ideas"><span class="sm mute">¿Sin ideas? Hace tiempo que no haces:</span><div class="chips" style="margin-top:8px">${ideas.map(d=>`<button class="pill" data-idea="${d.id}">${esc(d.n)} <span style="opacity:.6">${d.w} sem</span></button>`).join('')}</div></div>`:''}
+ const ed=fl.edit&&recBy(fl.edit);
+ return`${ed?`<button class="back" data-fx="close">${svg('<path d="M15 5l-7 7 7 7"/>',22)}Comida</button><header class="top" style="margin-top:4px"><div><p>${ed.tup-recLeft(ed)?`Ya te has comido ${ed.tup-recLeft(ed)} de ${ed.tup} tuppers`:ed.tup+(ed.tup===1?' tupper':' tuppers')}</p><h1>Editar receta</h1></div></header>`:`${stepsHd()}<header class="top"><div><p>Receta ${nth} de la semana</p><h1>Nueva receta</h1></div></header>`}
+ ${!ed&&ideas.length?`<div class="ideas"><span class="sm mute">¿Sin ideas? Hace tiempo que no haces:</span><div class="chips" style="margin-top:8px">${ideas.map(d=>`<button class="pill" data-idea="${d.id}">${esc(d.n)} <span style="opacity:.6">${d.w} sem</span></button>`).join('')}</div></div>`:''}
  <label for="rname" class="sm mute">Nombre</label>
  <input id="rname" class="rin" value="${esc(fl.name)}" placeholder="Pollo al curry con arroz" autocomplete="off">
  <h2>Ingredientes</h2>
@@ -908,8 +912,8 @@ const s2=()=>{const T0=TGT(),t=macros(),pt={k:t.k/fl.tup,p:t.p/fl.tup,c:t.c/fl.t
   <div class="grid3" style="margin-top:16px"><div><b class="num">${Math.round(pt.p)} g</b><span class="sm mute">Proteína</span></div><div><b class="num">${Math.round(pt.c)} g</b><span class="sm mute">Hidratos</span></div><div><b class="num">${Math.round(pt.g)} g</b><span class="sm mute">Grasa</span></div></div>
   <p style="margin:16px 0 0" class="${r<.9&&Object.keys(fl.ing).length?'warmt':''}">${msg}</p>
  </div>
- <button class="big" data-fx="save">Guardar receta</button>
- <button class="ghost" style="width:100%;margin-top:6px" data-go="3">Ya tengo las recetas: repartir en la semana</button>`};
+ <button class="big" data-fx="save">${ed?'Guardar cambios':'Guardar receta'}</button>
+ ${ed?'<button class="ghost" style="width:100%;margin-top:6px;color:var(--mute)" data-fx="close">Cancelar</button>':'<button class="ghost" style="width:100%;margin-top:6px" data-go="3">Ya tengo las recetas: repartir en la semana</button>'}`};
 const tps=(n,u,c)=>Array.from({length:Math.max(0,n)},(_,i)=>`<i class="tp" style="border-color:${c};${i<n-u?`background:${c}`:''}"></i>`).join('');
 const plRecs=mw=>S.rec.filter(r=>r.d<=mw&&(r.d===mw||r.tup-placed(r.id,mw)>0)).map(r=>({r,lim:r.tup-placed(r.id,mw)}));
 const firstFree=mw=>mw===mon(TD())?dow(TD()):0;
@@ -940,8 +944,8 @@ const openFlow=st=>{fl.step=st;$('c-main').hidden=true;$('c-all').hidden=true;$(
 function closeFlow(){$('c-flow').hidden=true;$('c-all').hidden=true;$('c-main').hidden=false}
 $('c-flow').addEventListener('input',e=>{if(e.target.id==='rname')fl.name=e.target.value;if(e.target.id==='ingQ'){fl.q=e.target.value;ingFilter()}});
 $('c-flow').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
- if(d.fx==='close'){closeFlow();render();return scrollTo(0,0)}
- if(d.go){fl.step=+d.go;drawFlow();return scrollTo(0,0)}
+ if(d.fx==='close'){endEdit();closeFlow();render();return scrollTo(0,0)}
+ if(d.go){endEdit();fl.step=+d.go;drawFlow();return scrollTo(0,0)}
  if(d.fx==='addinv')return invSheet(null);
  if(d.it)return invSheet(invBy(d.it));
  if(d.rv){const x=invBy(d.rv),o=x.rv.op[+d.o];Object.assign(x,{k:+o.k||0,p:+o.p||0,c:+o.c||0,g:+o.g||0});x.rv.pick=o.l;commit(true);toast(`${x.n}: ${o.l.toLowerCase()}, ${o.k} kcal por 100 g`)}
@@ -950,7 +954,10 @@ $('c-flow').addEventListener('click',e=>{const b=e.target.closest('button');if(!
  if(d.idea)return repeat(d.idea);
  if(d.tup)fl.tup=Math.max(1,Math.min(12,fl.tup+ +d.tup));
  if(d.fx==='save'){const n=fl.name.trim(),ids=Object.keys(fl.ing);if(!n)return toast('Ponle un nombre');if(!ids.length)return toast('Añade algún ingrediente');
+  const ed=fl.edit&&recBy(fl.edit);if(ed&&fl.tup<ed.tup-recLeft(ed))return toast(`Ya te has comido ${ed.tup-recLeft(ed)} tuppers: no puede tener menos`);
+  if(ed)ed.ing.forEach(x=>{const it=invBy(x.i);if(it)it.left=Math.min(it.q,it.left+x.gr)});
   const t=macros(),ing=ids.map(id=>{const x=invBy(id),gr=fl.ing[id];x.left=Math.max(0,x.left-gr);return{i:id,n:x.n,gr,k:x.k,p:x.p,c:x.c,g:x.g}});
+  if(ed){Object.assign(ed,{n,ing,tup:fl.tup,pt:{k:t.k/fl.tup,p:t.p/fl.tup,c:t.c/fl.tup,g:t.g/fl.tup},tot:t});endEdit();commit(true);closeFlow();render();toast('Receta actualizada');return scrollTo(0,0)}
   S.rec.push({id:'r'+uid(),n,d:planWeek(),ing,tup:fl.tup,pt:{k:t.k/fl.tup,p:t.p/fl.tup,c:t.c/fl.tup,g:t.g/fl.tup},tot:t});
   toast(`Receta guardada · ${fl.tup} tuppers`);fl.name='';fl.ing={};fl.sel=null;commit(true);drawFlow();return scrollTo(0,0)}
  if(d.wm){fl.wm=d.wm;fl.sel=null}
@@ -1091,7 +1098,7 @@ const drawWidget=()=>{const td=TD(),t=intake(td),G=S.prof,tw=S.wo.filter(w=>w.d=
 
 /* ARRANQUE */
 /* ACTUALIZACIONES */
-const APPV=29;let updV=0;
+const APPV=30;let updV=0;
 const hardUpd=async()=>{try{for(const r of await navigator.serviceWorker.getRegistrations())await r.unregister()}catch(e){}try{for(const k of await caches.keys())await caches.delete(k)}catch(e){}location.replace(location.pathname+'?u='+Date.now()+location.hash)};
 const verChk=async()=>{try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});return +(await r.json()).v||0}catch(e){return 0}};
 const chkUpd=async()=>{const v=await verChk();if(v>APPV){updV=v;drawVer();if($('ov').hidden&&sessionStorage.getItem('deporte.upd')!==String(v)){sessionStorage.setItem('deporte.upd',v);hardUpd()}}};
