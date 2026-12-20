@@ -391,6 +391,7 @@ a.back{text-decoration:none}
  </div>
  <h2>Más</h2>
  <div class="card list flat">
+  <div><div class="sp"><h3>Versión de la app</h3><div class="sm mute" id="appv"></div></div><button class="ghost" id="updBtn">Buscar actualización</button></div>
   <a class="lrow" href="#widget"><h3 class="sp">Widget</h3><span class="sm mute">Vista previa</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></a>
   <a class="lrow" href="#resumen"><h3 class="sp">Último resumen semanal</h3><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></a>
   <div><h3 class="sp">Copia de tus datos</h3><button class="ghost" id="expData">Exportar</button><button class="ghost" id="impData">Importar</button><input type="file" id="impFile" accept="application/json,.json" hidden></div>
@@ -1073,9 +1074,17 @@ const drawWidget=()=>{const td=TD(),t=intake(td),G=S.prof,tw=S.wo.filter(w=>w.d=
  <div class="wg lk"><span class="wl">Cena</span> ${esc(cena?sn(cena.n):'Sin plan')} · ${G.kcal-t.k>0?'faltan '+th(G.kcal-t.k)+' kcal':'objetivo cumplido'}</div>`};
 
 /* ARRANQUE */
-function render(){calcMS();drawHoy();drawComida();drawProg();drawRes();drawAjustes();drawWidget();drawSyncNote();if(!$('c-flow').hidden)drawFlow()}
-render();route();sync();
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){render();sync()}});
+/* ACTUALIZACIONES */
+const APPV=27;let updV=0;
+const hardUpd=async()=>{try{for(const r of await navigator.serviceWorker.getRegistrations())await r.unregister()}catch(e){}try{for(const k of await caches.keys())await caches.delete(k)}catch(e){}location.replace(location.pathname+'?u='+Date.now()+location.hash)};
+const verChk=async()=>{try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});return +(await r.json()).v||0}catch(e){return 0}};
+const chkUpd=async()=>{const v=await verChk();if(v>APPV){updV=v;drawVer();if($('ov').hidden&&sessionStorage.getItem('deporte.upd')!==String(v)){sessionStorage.setItem('deporte.upd',v);hardUpd()}}};
+const drawVer=()=>{$('appv').textContent='Versión '+APPV+(updV>APPV?' · hay una nueva, la '+updV:'')};
+$('updBtn').addEventListener('click',async e=>{const b=e.currentTarget;b.disabled=true;b.textContent='Buscando…';const v=await verChk();
+ if(v>APPV){b.textContent='Actualizando…';sessionStorage.setItem('deporte.upd',v);hardUpd();return}b.disabled=false;b.textContent='Buscar actualización';toast(v?'Ya tienes la última versión':'Sin conexión, prueba en un rato')});
+function render(){drawVer();calcMS();drawHoy();drawComida();drawProg();drawRes();drawAjustes();drawWidget();drawSyncNote();if(!$('c-flow').hidden)drawFlow()}
+render();route();sync();chkUpd();
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){render();sync();chkUpd()}});
 addEventListener('online',()=>sync());
 let lastDay=TD();setInterval(()=>{if(TD()!==lastDay){lastDay=TD();render()}},60000);
 }
