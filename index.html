@@ -233,7 +233,7 @@ a.back{text-decoration:none}
   <div class="week" id="week"></div>
  </div>
 
- <h2>Comidas</h2>
+ <h2 id="mealsH">Comidas</h2>
  <div class="card list flat" id="meals"></div>
  <button class="tmrw" id="tmrw"></button>
 
@@ -286,7 +286,7 @@ a.back{text-decoration:none}
  <header class="top"><div><p id="cWeek"></p><h1>Comida</h1></div></header>
  <div class="row" style="margin:-4px 2px 4px"><h2 style="margin:0" class="sp" id="cWkH">Esta semana</h2><button class="ghost" id="editWk">Editar</button></div>
  <div class="wkm" id="wkMini"></div>
- <div class="card flat">
+ <div class="card flat" id="cHoy">
   <div class="row"><h3>Hoy</h3><span class="sp"></span><span class="sm mute num" id="kcalToday"></span></div>
   <div id="plan" style="margin-top:12px"></div>
   <button class="ghost" style="width:100%;margin-top:14px" id="ateOut">Comí fuera o algo extra</button>
@@ -462,9 +462,9 @@ const DEF=()=>({v:1,upd:0,
  prof:{h:181,kcal:2900,prot:150,auto:true,tdays:[0,1,2,3]},
  w:[],wo:[],inv:[],tickets:[],rec:[],wk:{},days:{},inbox:[],adj:{},exc:[],
  bf:[{id:'b1',n:'Avena y batido',k:520,p:38,c:62,g:12},{id:'b2',n:'Tostadas con huevos',k:480,p:26,c:44,g:20},{id:'b3',n:'Yogur con granola',k:430,p:22,c:52,g:14}],
- sups:[{id:'creatina',n:'Creatina',dose:'5 g',k:0,p:0,c:0,g:0,hab:1},{id:'proteina',n:'Proteína',dose:'30 g',k:120,p:24,c:3,g:2,hab:1},{id:'avena',n:'Avena en polvo',dose:'80 g',k:300,p:11,c:52,g:6,hab:0}],
- rem:[['Registrar el entreno','Si no lo has hecho',21*60,1],['Marcar las comidas','Antes de dormir',22*60+30,1],['Foto de la comida fuera','Los días marcados como fuera',23*60,1],['Pesarte','Domingos',9*60,1],['Resumen semanal','Domingos',20*60,1],['Creatina sola','Días sin entreno, por la mañana',9*60,1],['Batido post-entreno','Proteína, avena y creatina al acabar',null,1]]});
-const fix=s=>{const d=DEF();for(const k in d)if(s[k]===undefined)s[k]=d[k];for(const k in d.prof)if(s.prof[k]===undefined)s.prof[k]=d.prof[k];for(let i=s.rem.length;i<d.rem.length;i++)s.rem.push(d.rem[i]);const av=s.sups.find(x=>x.id==='avena');if(av&&av.n==='Avena')av.n='Avena en polvo';return s};
+ sups:[{id:'creatina',n:'Creatina',dose:'5 g',k:0,p:0,c:0,g:0,hab:1},{id:'proteina',n:'Proteína',dose:'30 g',k:120,p:24,c:3,g:2,hab:1},{id:'avena',n:'Avena en polvo',dose:'80 g',k:300,p:11,c:52,g:6,hab:0},{id:'pelo',n:'Pastillas del pelo',dose:'Cada día',k:0,p:0,c:0,g:0,hab:0},{id:'vitaminas',n:'Vitaminas',dose:'Cada día',k:0,p:0,c:0,g:0,hab:0}],
+ rem:[['Registrar el entreno','Si no lo has hecho',21*60,1],['Marcar las comidas','Antes de dormir',22*60+30,1],['Foto de la comida fuera','Los días marcados como fuera',23*60,1],['Pesarte','Domingos',9*60,1],['Resumen semanal','Domingos',20*60,1],['Creatina sola','Días sin entreno, por la mañana',9*60,1],['Batido post-entreno','Proteína, avena y creatina al acabar',null,1],['Pastillas del pelo y vitaminas','Cada día',10*60,1]]});
+const fix=s=>{const d=DEF();for(const k in d)if(s[k]===undefined)s[k]=d[k];for(const k in d.prof)if(s.prof[k]===undefined)s.prof[k]=d.prof[k];for(let i=s.rem.length;i<d.rem.length;i++)s.rem.push(d.rem[i]);const av=s.sups.find(x=>x.id==='avena');if(av&&av.n==='Avena')av.n='Avena en polvo';d.sups.forEach(x=>{if(!s.sups.some(y=>y.id===x.id))s.sups.push(x)});return s};
 let S;try{S=JSON.parse(localStorage.getItem(KEY));S=S&&S.v?fix(S):DEF()}catch(e){S=DEF()}
 let SY;try{SY=JSON.parse(localStorage.getItem(SKEY))||{}}catch(e){SY={}}
 const saveSY=()=>localStorage.setItem(SKEY,JSON.stringify(SY));
@@ -498,6 +498,7 @@ const recCol=r=>RC[Math.max(0,S.rec.indexOf(r))%RC.length];
 const SHAKE=['proteina','avena','creatina'];
 const trainDay=d=>S.wo.some(w=>w.d===d)||(S.prof.tdays||[]).includes(dow(d));
 const supFor=d=>trainDay(d)?SHAKE:['creatina'];
+const PILLS=['pelo','vitaminas'];
 /* kcal medias de suplementos al día: batido los días de entreno, creatina sola el resto */
 const habSup=()=>{const n=(S.prof.tdays||[]).length;return S.sups.filter(s=>SHAKE.includes(s.id)&&s.id!=='creatina').reduce((a,s)=>a+s.k,0)*n/7};
 const bfAvg=()=>S.bf.length?S.bf.reduce((a,b)=>a+b.k,0)/S.bf.length:0;
@@ -671,13 +672,14 @@ const outSheet=()=>{const d=TD();openSheet(`${shHead('Comí fuera','Hazle una fo
  <button class="pk" data-o="x"><span class="sp"><b>Apuntar algo extra a mano</b><div class="sm mute">Un picoteo, un dulce…</div></span></button>`,
  b=>{const o=b.dataset.o;if(!o)return;if(o==='x')return manualSheet(d,null);const i=+o,w=wkW(mon(d));w[dow(d)*3+i]={o:1};dayW(d).m[i]=null;closeSheet();commit();toast('Hecho. Esta noche, la foto del plato.')})};
 $('ateOut').addEventListener('click',outSheet);
-const supI={creatina:'<rect x="6" y="8" width="12" height="12" rx="3"/><path d="M8 4.5h8V8H8zM9.5 13h5"/>',proteina:'<path d="M7.5 9h9l-1.2 11.5H8.7z"/><path d="M9 4.5h6V9H9zM8 13.5h8"/>',avena:'<path d="M12 21V8"/><path d="M12 14c-3 0-4.5-2-4.5-4.5 3 0 4.5 2 4.5 4.5zM12 14c3 0 4.5-2 4.5-4.5-3 0-4.5 2-4.5 4.5zM12 9c-2 0-3-1.8-3-4 2 0 3 1.8 3 4zM12 9c2 0 3-1.8 3-4-2 0-3 1.8-3 4z"/>'};
+const supI={pelo:'<rect x="3.5" y="9" width="17" height="7" rx="3.5" transform="rotate(-35 12 12.5)"/><path d="M9.6 8.3l4.6 6.6"/>',vitaminas:'<circle cx="12" cy="12" r="7"/><path d="M8.5 12h7"/>',creatina:'<rect x="6" y="8" width="12" height="12" rx="3"/><path d="M8 4.5h8V8H8zM9.5 13h5"/>',proteina:'<path d="M7.5 9h9l-1.2 11.5H8.7z"/><path d="M9 4.5h6V9H9zM8 13.5h8"/>',avena:'<path d="M12 21V8"/><path d="M12 14c-3 0-4.5-2-4.5-4.5 3 0 4.5 2 4.5 4.5zM12 14c3 0 4.5-2 4.5-4.5-3 0-4.5 2-4.5 4.5zM12 9c-2 0-3-1.8-3-4 2 0 3 1.8 3 4zM12 9c2 0 3-1.8 3-4-2 0-3 1.8-3 4z"/>'};
 $('supAll').addEventListener('click',()=>{const td=TD(),D=dayW(td);D.sup=[...new Set([...D.sup,...supFor(td)])];commit();toast(trainDay(td)?'Batido apuntado':'Creatina apuntada')});
 $('sups').addEventListener('click',e=>{const b=e.target.closest('[data-u]');if(!b)return;const D=dayW(TD()),id=b.dataset.u;D.sup=D.sup.includes(id)?D.sup.filter(x=>x!==id):[...D.sup,id];commit()});
 const tipsL=()=>{const td=TD(),t=[],nm=nowMin(),D=dayR(td),R=S.rem;
  const tr=trainDay(td),shakeOk=supFor(td).every(id=>D.sup.includes(id)),woT=S.wo.some(w=>w.d===td);
  if(R[6]&&R[6][3]&&woT&&!shakeOk)t.push(['var(--acc)','Ahora el batido','Proteína, avena en polvo y creatina. Márcalo en Suplementos.']);
  if(R[5]&&R[5][3]&&!tr&&nm>=R[5][2]&&!shakeOk)t.push(['var(--acc2)','Creatina sola','Hoy no entrenas: tómala por la mañana, con agua.']);
+ const R7=R[7];if(R7&&R7[3]&&nm>=R7[2]&&!PILLS.every(id=>D.sup.includes(id)))t.push(['var(--acc2)','Pastillas del día','Las del pelo y las vitaminas. Márcalas en Suplementos.']);
  if(wkday(td))[1,2].forEach(i=>{const v=slotOf(td,i);if(v&&v.o&&!D.m[i])t.push(['var(--acc2)',i===1?'Hoy comes fuera':'Hoy cenas fuera','Hazle una foto al plato y mándamela en el chat de Claude. La sumo a tu día.'])});
  if(R[0][3]&&nm>=R[0][2]&&!S.wo.some(w=>w.d===td))t.push(['var(--warm)','¿Has entrenado hoy?','Apúntalo en Entreno. Si es día de descanso, ignóralo.']);
  const left=3-D.m.filter(Boolean).length;if(wkday(td)&&R[1][3]&&nm>=R[1][2]&&left)t.push(['var(--warm)','Marca las comidas de hoy',left>1?`Te faltan ${left}.`:'Te falta 1.']);
@@ -701,12 +703,12 @@ const drawHoy=()=>{const td=TD(),D=dayR(td),tw=S.wo.filter(w=>w.d===td);$('hDate
  const m=mon(td);$('week').innerHTML=['L','M','X','J','V','S','D'].map((d,i)=>{const x=addD(m,i);return`<div class="${x===td?'t':''}">${d}<i class="${S.wo.some(w=>w.d===x)?'d':''}"></i></div>`}).join('');
  const st=streak();$('streak').textContent=st>1?`Racha de ${st} días`:st===1?'1 día registrado':'';
  const wd=wkday(td);$('hMac').hidden=!wd;
- $('meals').innerHTML=wd?mealRows(td,1):'<p class="empty">El fin de semana no registras comidas. Planifica la semana que viene en Comida.</p>';
+ $('mealsH').hidden=$('meals').hidden=!wd;$('meals').innerHTML=wd?mealRows(td,1):'';
  const tm=nextWk(td);$('tmrw').innerHTML=`<span class="sm mute">${tm===addD(td,1)?'Mañana':DN[dow(tm)]}</span><span class="sp">${[0,1,2].map(i=>wkLabel(tm,i)).join(' · ')}</span>${chev}`;
  const sf=supFor(td),tr=trainDay(td),allOn=sf.every(id=>D.sup.includes(id));
- $('supPlan').textContent=tr?'Día de entreno: al acabar, batido con proteína, avena en polvo y creatina.':'Día sin entreno: creatina sola, por la mañana.';
+ $('supPlan').textContent=tr?'Día de entreno: batido al acabar.':'Día sin entreno: creatina sola por la mañana.';
  $('supAll').textContent=tr?'Batido tomado':'Creatina tomada';$('supAll').hidden=allOn;
- $('sups').innerHTML=S.sups.map(s=>{const on=D.sup.includes(s.id),off=!on&&!sf.includes(s.id);return`<button class="${on?'on':''}${off?' off':''}" data-u="${s.id}" aria-pressed="${on}"><span class="si">${svg(supI[s.id]||supI.creatina,22)}</span><b>${esc(s.n)}</b><small>${off?'Solo días de entreno':esc(s.dose)+(s.k?' · '+s.k+' kcal':'')}</small><i class="sc">${check}</i></button>`}).join('');
+ $('sups').innerHTML=S.sups.map(s=>{const on=D.sup.includes(s.id),off=!on&&!sf.includes(s.id)&&!PILLS.includes(s.id);return`<button class="${on?'on':''}${off?' off':''}" data-u="${s.id}" aria-pressed="${on}"><span class="si">${svg(supI[s.id]||supI.creatina,22)}</span><b>${esc(s.n)}</b><small>${off?'Solo días de entreno':esc(s.dose)+(s.k?' · '+s.k+' kcal':'')}</small><i class="sc">${check}</i></button>`}).join('');
  const on=S.sups.filter(s=>D.sup.includes(s.id));$('supSum').textContent=on.length?`Suman ${on.reduce((a,s)=>a+s.k,0)} kcal y ${on.reduce((a,s)=>a+s.p,0)} g de proteína a tu día`:'Tócalos cuando los tomes';
  $('tips').innerHTML=tipsL().map(t=>`<div><span class="dot" style="background:${t[0]}"></span><div class="sp"><h3>${t[1]}</h3><div class="sm mute">${t[2]}</div></div></div>`).join('')};
 $('tmrw').addEventListener('click',()=>{location.hash='#comida'});
@@ -798,7 +800,7 @@ const segH=()=>['Hace más tiempo','Más hechos'].map((l,i)=>`<button class="${i
 const lastTicket=()=>S.tickets.length?S.tickets[S.tickets.length-1]:null;
 const invAvail=()=>S.inv.filter(x=>x.left>0&&!(x.rv&&!x.rv.pick));
 const drawComida=()=>{const td=TD(),m=planWeek(),D=dayR(td),wd=wkday(td);$('cWeek').textContent='Semana '+wkTxt(m,4);$('cWkH').textContent=wd?'Esta semana':'La semana que viene';$('ateOut').hidden=!wd;drawWkMini();
- $('plan').innerHTML=wd?`<div class="list">${mealRows(td,0)}</div>`:'<p class="empty">Fin de semana: la comida no se registra.</p>';$('kcalToday').textContent=wd?`${th(intake(td).k)} de ${th(S.prof.kcal)} kcal`:'';
+ $('cHoy').hidden=!wd;$('plan').innerHTML=wd?`<div class="list">${mealRows(td,0)}</div>`:'';$('kcalToday').textContent=wd?`${th(intake(td).k)} de ${th(S.prof.kcal)} kcal`:'';
  const sx=Object.entries(S.days).filter(([d])=>d>=addD(td,-3)&&d<=td).flatMap(([d,x])=>(x.x||[]).filter(z=>z.tent===null||z.tent===undefined).map(z=>({...z,d}))).pop();
  $('sug').hidden=!sx;if(sx)$('sug').innerHTML=`<div class="row"><span class="dot" style="background:var(--warm)"></span><h3 class="sp">¿Lo marco como tentación?</h3></div>
   <p style="margin:8px 0 0">${esc(sx.n)}, ${agoD(dd(sx.d,td)).toLowerCase()}. <span class="mute">${th(sx.k)} kcal, ${Math.round(sx.g)} g de grasa y ${Math.round(sx.p)} g de proteína, fuera de tus tres comidas.</span></p>
