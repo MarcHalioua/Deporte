@@ -236,6 +236,7 @@ a.back{text-decoration:none}
   <div class="row"><h3>Esta semana</h3><span class="sp"></span><span class="sm mute" id="streak"></span></div>
   <div class="week" id="week"></div>
  </div>
+ <div class="card flat" id="hPol" hidden></div>
 
  <h2 id="mealsH">Comidas</h2>
  <div class="card list flat" id="meals"></div>
@@ -271,6 +272,7 @@ a.back{text-decoration:none}
   <h2>Músculos trabajados</h2>
   <div class="card flat" id="pmusc"></div>
  </div>
+ <div id="ePol"></div>
  <h2>Duración</h2>
  <div class="card flat row"><h3 class="sp">Minutos</h3><div class="stp big2"><button data-min="-5" aria-label="Menos minutos">−</button><b class="num" id="minv">60</b><button data-min="5" aria-label="Más minutos">+</button></div></div>
  <h2>Esfuerzo</h2>
@@ -387,10 +389,10 @@ a.back{text-decoration:none}
  <button class="ghost" style="width:100%" id="addBf">Añadir desayuno</button>
  <h2>Recordatorios</h2>
  <div class="card list flat" id="rems"></div>
- <p class="sm mute" style="margin:10px 2px 0">Los avisos al móvil llegarán cuando montemos el servidor, junto con Polar. Mientras tanto, «Para ti» en Hoy te los recuerda a esas horas.</p>
+ <p class="sm mute" style="margin:10px 2px 0">«Para ti» en Hoy te los recuerda a esas horas.</p>
  <h2>Conexiones</h2>
  <div class="card list flat">
-  <div><div class="sp"><h3>Polar Loop</h3><div class="sm mute">Pendiente · lo conectamos en la siguiente fase</div></div></div>
+  <div id="polRow"></div>
   <div><div class="sp"><h3>Báscula</h3><div class="sm mute">Registro manual los domingos, en Progreso</div></div><button class="ghost" id="addW2">Apuntar</button></div>
  </div>
  <h2>Más</h2>
@@ -620,10 +622,34 @@ const push=async()=>{if(!conn()||!SY.dirty||busy)return;busy=true;const ver=S.up
    throw errOf(r)}}
  catch(e){SY.err=errTxt(e)}finally{busy=false;saveSY();drawSyncNote();if(SY.dirty&&!SY.err){clearTimeout(pushT);pushT=setTimeout(push,2500)}}};
 const sync=async manual=>{if(!conn()){drawSyncNote();return}if(busy)return;busy=true;drawSyncNote();let n=0,ch=false;
- try{ch=await pull();n=await inbox();if(n){S.upd=Date.now();persist();SY.dirty=1}SY.err='';SY.last=Date.now()}catch(e){SY.err=errTxt(e)}
+ try{ch=await pull();n=await inbox();await polPull();if(n){S.upd=Date.now();persist();SY.dirty=1}SY.err='';SY.last=Date.now()}catch(e){SY.err=errTxt(e)}
  busy=false;saveSY();if(ch||n){calcMS();render()}if(SY.dirty&&!SY.err)await push();drawSyncNote();
  if(n)toast(n===1?'He cargado 1 novedad de Claude':`He cargado ${n} novedades de Claude`);else if(manual)toast(SY.err?'No se ha podido sincronizar: '+SY.err:'Todo al día')};
 const agoT=t=>{if(!t)return 'nunca';const m=Math.round((Date.now()-t)/6e4);return m<1?'ahora mismo':m<60?'hace '+m+' min':m<1440?'hace '+Math.round(m/60)+' h':'hace '+Math.round(m/1440)+' días'};
+/* POLAR (datos que deja la tarea automática en polar.json) */
+const PKEY='deporte.polar',POL_REDIR='https://marchalioua.github.io/Deporte/';
+let PL;try{PL=JSON.parse(localStorage.getItem(PKEY))||{}}catch(e){PL={}}
+const polPull=async()=>{const [a,b]=await Promise.all([getFile('polar.json').catch(()=>null),getFile('polar/estado.json').catch(()=>null)]);
+ const n={...PL};if(a)try{n.d=JSON.parse(a.txt)}catch(e){}if(b)try{n.st=JSON.parse(b.txt)}catch(e){}if(JSON.stringify(n)!==JSON.stringify(PL)){PL=n;localStorage.setItem(PKEY,JSON.stringify(PL));render()}};
+const polEx=d=>Object.entries((PL.d||{}).ex||{}).filter(([,e])=>e.d===d).map(([id,e])=>({id,...e})).sort((a,b)=>(a.start||'')<(b.start||'')?-1:1);
+const RECH=['','muy baja','baja','comprometida','normal','buena','muy buena'];
+const hm=m=>m==null?'—':Math.floor(m/60)+' h'+(Math.round(m%60)?' '+Math.round(m%60)+' min':'');
+const polConn=()=>{const cid=SY.pcid||'';openSheet(`${shHead('Conectar Polar Loop','Pega el Client ID que te dio Polar (no es secreto). Te llevo a Polar, aceptas y vuelves aquí.')}
+ <label class="lbl" for="fPc">Client ID</label><input id="fPc" class="fi" value="${esc(cid)}" autocomplete="off" autocapitalize="off" spellcheck="false" ${cid?'':'autofocus'}>
+ <p class="sm mute" id="fPe" style="min-height:1.2em;margin:8px 0 0"></p><button class="big" data-f="go">Ir a Polar</button>`,
+ b=>{if(b.dataset.f!=='go')return;const c=fv('fPc');if(!/^[\w-]{8,}$/.test(c)){$('fPe').textContent='Ese Client ID no parece correcto.';return}
+  if(!conn()){$('fPe').textContent='Primero conecta tus datos con GitHub, arriba en esta pantalla.';return}
+  const st=uid()+uid();SY.pcid=c;SY.pst=st;saveSY();
+  location.href='https://flow.polar.com/oauth2/authorization?'+new URLSearchParams({response_type:'code',client_id:c,redirect_uri:POL_REDIR,scope:'accesslink.read_all',state:st})})};
+const polBack=async()=>{const q=new URLSearchParams(location.search),code=q.get('code'),er=q.get('error');if(!code&&!er)return;
+ history.replaceState(null,'',location.pathname+'#ajustes');route();
+ if(er)return toast('Polar no se ha conectado: '+er);
+ if(!conn())return openSheet(`${shHead('Código de Polar','Esta ventana no tiene tu conexión con GitHub. Copia el código, abre la app Deporte y pégamelo en el chat de Claude (caduca en 10 minutos).')}<input class="fi" readonly value="${esc(code)}" onclick="this.select()">`);
+ if(SY.pst&&q.get('state')&&q.get('state')!==SY.pst)return toast('La vuelta de Polar no coincide. Vuelve a conectar.');
+ try{const old=await getFile('polar/codigo.json').catch(()=>null),body={message:'App · código de Polar',content:b64e(JSON.stringify({code,at:new Date().toISOString()}))};if(old)body.sha=old.sha;
+  const r=await api('/contents/polar/codigo.json',{method:'PUT',body:JSON.stringify(body)});if(!r.ok)throw errOf(r);
+  PL.st={ok:null,msg:'Conectando… en un par de minutos llegan tus datos',at:new Date().toISOString()};localStorage.setItem(PKEY,JSON.stringify(PL));drawAjustes();toast('Polar aceptado. En un par de minutos llegan tus datos.')}
+ catch(e){toast('No he podido guardar el código de Polar: '+errTxt(e))}};
 const drawSyncNote=()=>{$('syncNote').textContent=!conn()?'Guardado solo en este iPhone':busy?'Sincronizando…':SY.err?'Sin sincronizar: '+SY.err:SY.dirty?'Cambios pendientes de subir':'Guardado en GitHub · '+agoT(SY.last)};
 const connSheet=()=>openSheet(`${shHead('Tus datos en GitHub','Pega la clave que creaste en GitHub (empieza por github_pat_). Se guarda solo en este iPhone.')}
  <label class="lbl" for="fRepo">Repositorio</label><input id="fRepo" class="fi" value="${esc(SY.repo||DREPO)}" autocapitalize="off" autocorrect="off" spellcheck="false">
@@ -688,8 +714,16 @@ const togSup=(d,id)=>{const D=dayW(d);D.sup=D.sup.includes(id)?D.sup.filter(x=>x
 const daySups=d=>{const D=dayR(d),n=D.sup.length,e=Math.max(supExp(d).length,n);openSheet(`${shHead(longD(d),`${trainDay(d)?'Día de entreno':'Día sin entreno'} · ${n} de ${e} tomados`)}<div class="sups">${supTiles(d)}</div>`,b=>{if(b.dataset.u){togSup(d,b.dataset.u);daySups(d)}})};
 $('week').addEventListener('click',e=>{const b=e.target.closest('[data-wd]');if(b&&!b.disabled)daySups(b.dataset.wd)});
 $('sups').addEventListener('click',e=>{const b=e.target.closest('[data-u]');if(!b)return;togSup(TD(),b.dataset.u)});
+const drawHolPol=td=>{const P=PL.d;if(!P){$('hPol').hidden=true;return}const a=(P.act||{})[td],s=(P.sleep||{})[td],r=(P.rech||{})[td],ex=polEx(td);
+ const rows=[];if(a)rows.push(['Hoy',`${th(a.steps||0)} pasos`,`${th(a.akcal||0)} kcal activas`]);
+ if(s||r)rows.push(['Anoche',s?hm(s.min)+' de sueño':'',r&&r.st?'Recarga '+RECH[r.st]:'']);
+ ex.forEach(e=>rows.push(['Entreno',`${sportTxt(e)} · ${Math.round(e.min||0)} min`,`${th(e.kcal||0)} kcal${e.hr?' · '+e.hr+' ppm':''}`]));
+ $('hPol').hidden=!rows.length;$('hPol').innerHTML=`<div class="row"><h3>Polar Loop</h3><span class="sp"></span><span class="sm mute">${PL.d.upd?'actualizado '+agoT(Date.parse(PL.d.upd)):''}</span></div><div class="list" style="margin-top:6px">${rows.map(x=>`<div><span class="sm mute" style="width:64px;flex:none">${x[0]}</span><span class="sp">${esc(x[1])}</span><span class="sm mute num">${esc(x[2])}</span></div>`).join('')}</div>`};
+const SPORT={CYCLING:'Bici',INDOOR_CYCLING:'Spinning',STRENGTH_TRAINING:'Fuerza',RUNNING:'Carrera',WALKING:'Caminar',TREADMILL_RUNNING:'Cinta',FITNESS:'Fitness',CORE:'Core',PILATES:'Pilates',YOGA:'Yoga',GROUP_EXERCISE:'Clase',CIRCUIT_TRAINING:'Circuito',BOXING:'Boxeo',OTHER_INDOOR:'Entreno'};
+const sportTxt=e=>SPORT[e.det]||SPORT[e.sport]||'Entreno';
 const tipsL=()=>{const td=TD(),t=[],nm=nowMin(),D=dayR(td),R=S.rem;
  const tr=trainDay(td),shakeOk=supFor(td).every(id=>D.sup.includes(id)),woT=S.wo.some(w=>w.d===td);
+ {const pe=polEx(td);if(pe.length&&!woT)t.push(['var(--acc)','Polar ha registrado un entreno',`${sportTxt(pe[0])}, ${Math.round(pe[0].min||0)} min. Complétalo en Entreno con el tipo y los músculos.`])}
  if(R[6]&&R[6][3]&&woT&&!shakeOk)t.push(['var(--acc)','Ahora el batido','Proteína, avena en polvo y creatina. Márcalo en Suplementos.']);
  if(R[5]&&R[5][3]&&!tr&&nm>=R[5][2]&&!shakeOk)t.push(['var(--acc2)','Creatina sola','Hoy no entrenas: tómala por la mañana, con agua.']);
  const R7=R[7];if(R7&&R7[3]&&nm>=R7[2]&&!PILLS.every(id=>D.sup.includes(id)))t.push(['var(--acc2)','Pastillas del día','Las del pelo y las vitaminas. Márcalas en Suplementos.']);
@@ -715,7 +749,7 @@ const drawHoy=()=>{const td=TD(),D=dayR(td),tw=S.wo.filter(w=>w.d===td);$('hDate
  $('hP').textContent=th(t.p)+' g';$('hPg').textContent=`de ${th(G.prot)} g`;$('hPb').style.width=Math.min(100,t.p/G.prot*100)+'%';
  const m=mon(td),d0=[...Object.keys(S.days),...S.wo.map(w=>w.d),td].sort()[0];$('week').innerHTML=['L','M','X','J','V','S','D'].map((d,i)=>{const x=addD(m,i),fu=x>td||x<d0,n=dayR(x).sup.length,e=Math.max(supExp(x).length,n);
   return`<button class="${x===td?'t':''}" data-wd="${x}"${fu?' disabled':''} aria-label="${longD(x)}">${d}<i class="${S.wo.some(w=>w.d===x)?'d':''}"></i><span class="ws num${!fu&&n>=e?' ok':''}">${fu?'':n+'/'+e}</span></button>`}).join('');
- const st=streak();$('streak').textContent=st>1?`Racha de ${st} días`:st===1?'1 día registrado':'';
+ drawHolPol(td);const st=streak();$('streak').textContent=st>1?`Racha de ${st} días`:st===1?'1 día registrado':'';
  const wd=wkday(td);$('hMac').hidden=!wd;
  $('mealsH').hidden=$('meals').hidden=!wd;$('meals').innerHTML=wd?mealRows(td,1):'';
  const tm=nextWk(td);$('tmrw').innerHTML=`<span class="sm mute">${tm===addD(td,1)?'Mañana':DN[dow(tm)]}</span><span class="sp">${[0,1,2].map(i=>wkLabel(tm,i)).join(' · ')}</span>${chev}`;
@@ -780,7 +814,9 @@ const drawRpe=()=>{$('rpe').innerHTML=rpeL.slice(1).map((l,i)=>`<button class="$
 const drawE=()=>{const td=TD(),y=addD(td,-1);$('eDay').innerHTML=[[td,'Hoy'],[y,'Ayer']].map(([d,l])=>`<button class="${dr.d===d?'on':''}" data-day="${d}">${l}</button>`).join('');
  drawKind();if(dr.t===0)selDraw('musc');if(dr.t===2){drawPc();selDraw('pmusc')}drawEx();drawRpe();$('minv').textContent=dr.min;updHead();
  const n=S.wo.filter(w=>w.d===dr.d).length;$('eMore').innerHTML=dr.id?`<button class="ghost" data-more="new">Registrar otro entreno</button><button class="ghost" style="color:var(--mute)" data-more="del">Borrar</button>`:n?`<span class="sm mute">Ya tienes ${n} ${n>1?'entrenos':'entreno'} ese día</span><button class="ghost" data-more="edit">Ver</button>`:'';
+ const pe=polEx(dr.d);$('ePol').innerHTML=pe.length?`<h2>Desde Polar</h2><div class="card list flat">${pe.map(e=>`<div><div class="sp"><h3>${sportTxt(e)} · ${Math.round(e.min||0)} min</h3><div class="sm mute num">${th(e.kcal||0)} kcal${e.hr?' · '+e.hr+' ppm de media, máx. '+e.hrmax:''}</div></div><button class="ghost" data-pmin="${Math.max(5,Math.round((e.min||0)/5)*5)}">Usar minutos</button></div>`).join('')}</div>`:'';
  $('eNote').textContent='Al guardar, el cuerpo de Progreso se actualiza con lo que has trabajado.'};
+$('ePol').addEventListener('click',e=>{const b=e.target.closest('[data-pmin]');if(b){dr.min=+b.dataset.pmin;$('minv').textContent=dr.min;toast('Duración de Polar: '+dr.min+' min')}});
 $('eDay').addEventListener('click',e=>{const b=e.target.closest('[data-day]');if(b){loadDr(b.dataset.day);drawE()}});
 $('kind').addEventListener('click',e=>{const b=e.target.closest('[data-i]');if(!b)return;const t=+b.dataset.i;if(t===dr.t)return;dr.t=t;if(t===2&&!dr.mus.length)dr.mus=pcl.find(c=>c[0]===dr.cls)[3].slice();drawE()});
 $('pclass').addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(!b)return;dr.cls=b.dataset.c;dr.mus=pcl.find(c=>c[0]===dr.cls)[3].slice();drawPc();selDraw('pmusc');updHead()});
@@ -794,7 +830,7 @@ $('save').addEventListener('click',()=>{const ex=dr.t===0?dr.ex.map(e=>({n:e.n,m
  const mus=dr.t===1?SICLO.slice():dr.mus.slice();
  if(dr.t===0&&!ex.length&&!mus.length)return toast('Marca los músculos o confirma alguna serie');
  if(dr.t===2&&!mus.length)return toast('Marca los músculos de la clase');
- const w={id:dr.id||uid(),d:dr.d,ts:dr.ts||Date.now(),t:dr.t,cls:dr.t===2?dr.cls:null,mus,ex,min:dr.min,rpe:dr.rpe};
+ const pe=polEx(dr.d),w={id:dr.id||uid(),d:dr.d,ts:dr.ts||Date.now(),t:dr.t,cls:dr.t===2?dr.cls:null,mus,ex,min:dr.min,rpe:dr.rpe};if(pe.length)w.pol=pe.map(e=>({id:e.id,kcal:e.kcal,hr:e.hr,hrmax:e.hrmax,min:e.min}));
  const i=S.wo.findIndex(x=>x.id===w.id);if(i>=0)S.wo[i]=w;else S.wo.push(w);markPR();commit();
  const pr=S.wo.find(x=>x.id===w.id).pr||0,sets=ex.reduce((a,e)=>a+e.s.length,0);
  const needShake=w.d===TD()&&S.rem[6]&&S.rem[6][3]&&!SHAKE.every(id=>dayR(w.d).sup.includes(id));toast(`Guardado${sets?' · '+sets+' series':''}${pr?' · '+pr+(pr>1?' récords':' récord'):''}${needShake?' · Ahora, el batido':''}`);dr=null;setTimeout(()=>location.hash='#progreso',900)});
@@ -1055,7 +1091,9 @@ $('nextWk').addEventListener('click',e=>{const b=e.target.closest('[data-adj]');
 $('v-resumen').addEventListener('click',e=>{const b=e.target.closest('[data-rw]');if(!b)return;rwOff=Math.min(dow(TD())===6?0:1,rwOff+ +b.dataset.rw);drawRes()});
 
 /* AJUSTES */
-const drawAjustes=()=>{$('sync').innerHTML=conn()?`<div><div class="sp"><h3>Guardado en GitHub</h3><div class="sm mute">${esc(SY.repo)} · ${SY.err?'sin sincronizar: '+SY.err:'sincronizado '+agoT(SY.last)}</div></div><button class="ghost" data-sy="now">Sincronizar</button></div><div><h3 class="sp">Clave de acceso</h3><button class="ghost" style="color:var(--mute)" data-sy="conn">Cambiar</button></div>`
+const drawPolRow=()=>{const st=PL.st;$('polRow').innerHTML=`<div class="sp"><h3>Polar Loop</h3><div class="sm mute">${st?esc(st.msg)+(st.ok&&PL.d&&PL.d.upd?' · datos '+agoT(Date.parse(PL.d.upd)):''):'Sin conectar'}</div></div><button class="ghost"${st&&st.ok?' style="color:var(--mute)"':''} data-pol="1">${st&&st.ok?'Reconectar':'Conectar'}</button>`};
+$('polRow').addEventListener('click',e=>{if(e.target.closest('[data-pol]'))polConn()});
+const drawAjustes=()=>{drawPolRow();$('sync').innerHTML=conn()?`<div><div class="sp"><h3>Guardado en GitHub</h3><div class="sm mute">${esc(SY.repo)} · ${SY.err?'sin sincronizar: '+SY.err:'sincronizado '+agoT(SY.last)}</div></div><button class="ghost" data-sy="now">Sincronizar</button></div><div><h3 class="sp">Clave de acceso</h3><button class="ghost" style="color:var(--mute)" data-sy="conn">Cambiar</button></div>`
   :`<div><div class="sp"><h3>Solo en este iPhone</h3><div class="sm mute">Conecta tu repositorio privado para no perder nada y para que pueda cargarte tickets y comidas.</div></div><button class="ghost" data-sy="conn">Conectar</button></div>`;
  const l=S.w[S.w.length-1];
  $('prof').innerHTML=`<div><h3 class="sp">Altura</h3><div class="stp"><button data-h="-1" aria-label="Menos altura">−</button><b class="num">${S.prof.h} cm</b><button data-h="1" aria-label="Más altura">+</button></div></div>
@@ -1098,7 +1136,7 @@ const drawWidget=()=>{const td=TD(),t=intake(td),G=S.prof,tw=S.wo.filter(w=>w.d=
 
 /* ARRANQUE */
 /* ACTUALIZACIONES */
-const APPV=30;let updV=0;
+const APPV=31;let updV=0;
 const hardUpd=async()=>{try{for(const r of await navigator.serviceWorker.getRegistrations())await r.unregister()}catch(e){}try{for(const k of await caches.keys())await caches.delete(k)}catch(e){}location.replace(location.pathname+'?u='+Date.now()+location.hash)};
 const verChk=async()=>{try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});return +(await r.json()).v||0}catch(e){return 0}};
 const chkUpd=async()=>{const v=await verChk();if(v>APPV){updV=v;drawVer();if($('ov').hidden&&sessionStorage.getItem('deporte.upd')!==String(v)){sessionStorage.setItem('deporte.upd',v);hardUpd()}}};
@@ -1106,7 +1144,7 @@ const drawVer=()=>{$('appv').textContent='Versión '+APPV+(updV>APPV?' · hay un
 $('updBtn').addEventListener('click',async e=>{const b=e.currentTarget;b.disabled=true;b.textContent='Buscando…';const v=await verChk();
  if(v>APPV){b.textContent='Actualizando…';sessionStorage.setItem('deporte.upd',v);hardUpd();return}b.disabled=false;b.textContent='Buscar actualización';toast(v?'Ya tienes la última versión':'Sin conexión, prueba en un rato')});
 function render(){drawVer();calcMS();drawHoy();drawComida();drawProg();drawRes();drawAjustes();drawWidget();drawSyncNote();if(!$('c-flow').hidden)drawFlow()}
-render();route();sync();chkUpd();
+render();route();polBack().then(()=>sync());chkUpd();
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){render();sync();chkUpd()}});
 addEventListener('online',()=>sync());
 let lastDay=TD();setInterval(()=>{if(TD()!==lastDay){lastDay=TD();render()}},60000);
