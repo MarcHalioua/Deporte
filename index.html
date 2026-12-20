@@ -857,7 +857,7 @@ const s1=()=>{const t=lastTicket(),rv=S.inv.filter(x=>x.rv&&!x.rv.pick&&x.left>0
  ${cats.map(c=>`<h2>${esc(c)}</h2><div class="card list flat">${av.filter(x=>x.cat===c).map(x=>`<button class="pk" style="padding:13px 0" data-it="${x.id}"><div class="sp"><h3>${esc(x.n)}</h3><div class="sm mute num">${Math.round(x.k)} kcal · ${fmt(r1(x.p))} g proteína por 100 g</div></div><span class="num" style="font-weight:600">${x.left<x.q?`<span class="sm mute" style="font-weight:400">quedan </span>`:''}${kg(x.left)}</span></button>`).join('')}</div>`).join('')||(t?'<p class="empty">No queda nada del último ticket.</p>':'')}
  <button class="ghost" style="width:100%;margin-top:12px" data-fx="addinv">Añadir producto a mano</button>
  <button class="big" data-go="2">Crear recetas</button>`};
-const invSheet=it=>openSheet(`${shHead(it?'Producto':'Añadir producto',it?'':'Las macros vienen en la etiqueta, por 100 g')}
+const invSheet=it=>openSheet(`${shHead(it?'Producto':'Añadir producto',it?'':'Las macros están en la etiqueta, por 100 g. Si no la tienes a mano, dime el producto por el chat y lo cargo yo.')}
  <label class="lbl" for="fN">Nombre</label><input id="fN" class="fi" value="${it?esc(it.n):''}" ${it?'':'autofocus'}>
  <label class="lbl">Tipo</label><div class="chips" style="margin-top:6px" id="fCat">${CATS.map(c=>`<button class="pill ${(it?it.cat:'Proteína')===c?'on':''}" data-cat="${c}">${c}</button>`).join('')}</div>
  <div class="f2"><div><label class="lbl" for="fQ">${it?'Te quedan (g)':'Cantidad (g)'}</label><input id="fQ" class="fi num" inputmode="numeric" value="${it?Math.round(it.left):''}"></div><div><label class="lbl" for="fK">Kcal / 100 g</label><input id="fK" class="fi num" inputmode="decimal" value="${it?it.k:''}"></div>
@@ -868,7 +868,7 @@ const invSheet=it=>openSheet(`${shHead(it?'Producto':'Añadir producto',it?'':'L
   if(f.f==='del'){it.left=0;closeSheet();commit(true);drawFlow();return}
   if(f.f!=='ok')return;const n=fv('fN'),q=num(fv('fQ'));if(!n||!q)return toast('Falta el nombre o la cantidad');
   const v={n,cat:$('fCat').querySelector('.on').dataset.cat,k:num(fv('fK')),p:num(fv('fP')),c:num(fv('fC')),g:num(fv('fG'))};
-  if(it){Object.assign(it,v);it.left=q;if(q>it.q)it.q=q}else S.inv.push(invItem({...v,q},'manual'));closeSheet();commit(true);drawFlow()});
+  if(it){Object.assign(it,v);it.left=q;if(q>it.q)it.q=q}else{const ni=invItem({...v,q},'manual');S.inv.push(ni);if(fl.step===2){const L=LV(ni);fl.ing[ni.id]=L[Math.min(2,L.length-1)][0]}}closeSheet();commit(true);drawFlow()});
 const s2=()=>{const T0=TGT(),t=macros(),pt={k:t.k/fl.tup,p:t.p/fl.tup,c:t.c/fl.tup,g:t.g/fl.tup},r=pt.k/T0,need=Math.round(T0-pt.k),alt=Math.max(1,Math.round(t.k/T0));
  const msg=!Object.keys(fl.ing).length?'Añade ingredientes del inventario.':r<.9?`Te quedas corto: ${th(need)} kcal por debajo de lo que necesita cada comida. ${alt<fl.tup?`Reparte en ${alt} tuppers o añade más hidratos.`:'Añade más hidratos o grasa.'}`:r>1.15?`Va sobrado: ${th(-need)} kcal por encima. Puedes repartir en ${alt} tuppers.`:'Bien ajustado a tu objetivo por comida.';
  const avail=invAvail().filter(x=>!(x.id in fl.ing)),m=planWeek(),nth=S.rec.filter(x=>x.d===m).length+1,ideas=dishes().filter(d=>d.w>=5&&!d.fr).sort((a,b)=>b.w-a.w).slice(0,3);
@@ -878,7 +878,7 @@ const s2=()=>{const T0=TGT(),t=macros(),pt={k:t.k/fl.tup,p:t.p/fl.tup,c:t.c/fl.t
  <input id="rname" class="rin" value="${esc(fl.name)}" placeholder="Pollo al curry con arroz" autocomplete="off">
  <h2>Ingredientes</h2>
  <div class="card list flat">${Object.entries(fl.ing).map(([id,g])=>{const x=invBy(id);if(!x)return'';return`<div><div class="sp"><h3>${esc(x.n)}</h3><div class="sm mute num">≈ ${kg(g)} · ${th(x.k*g/100)} kcal</div></div><div class="stp fr"><button data-ing="${id}" data-d="-1" aria-label="Menos ${esc(x.n)}">−</button><b>${LV(x)[lvi(x,g)][1]}</b><button data-ing="${id}" data-d="1" aria-label="Más ${esc(x.n)}">+</button></div></div>`}).join('')||'<p class="empty">Toca los productos de abajo para añadirlos.</p>'}</div>
- <div class="chips" style="margin-top:12px">${avail.map(x=>`<button class="pill" data-add="${x.id}">+ ${esc(x.n)}</button>`).join('')||`<span class="sm mute">${S.inv.length?'No queda nada más en el inventario.':'El inventario está vacío: mándame la foto del ticket.'}</span>`}</div>
+ <div class="chips" style="margin-top:12px">${avail.map(x=>`<button class="pill" data-add="${x.id}">+ ${esc(x.n)}</button>`).join('')}<button class="pill" data-fx="addinv" style="border-style:dashed;color:var(--acc)">+ Otro que tengo en casa</button></div>
  <h2>Tuppers</h2>
  <div class="row"><div class="stp big2"><button data-tup="-1" aria-label="Menos tuppers">−</button><b class="num">${fl.tup}</b><button data-tup="1" aria-label="Más tuppers">+</button></div><span class="sm mute sp">Se reparte a partes iguales. Tu tupper es siempre el mismo.</span></div>
  <h2>Cada tupper</h2>
