@@ -599,6 +599,9 @@ const applyIn=e=>{const t=e.tipo;
  else if(t==='desayunos'){(e.lista||[]).forEach(b=>{const o=S.bf.find(x=>x.n.toLowerCase()===String(b.n).toLowerCase()),v={n:String(b.n),k:+b.k||0,p:+b.p||0,c:+b.c||0,g:+b.g||0};o?Object.assign(o,v):S.bf.push({id:'b'+uid(),...v})})}
  else if(t==='peso')addWeight(e.fecha||TD(),+e.kg);
  else if(t==='producto')S.inv.push(invItem(e,'manual'));
+ else if(t==='reinicio'){const d0=e.desde||TD(),k=d=>d>=d0;S.w=S.w.filter(x=>k(x.d));S.wo=S.wo.filter(x=>k(x.d));
+  Object.keys(S.days).forEach(d=>{if(!k(d))delete S.days[d]});Object.keys(S.wk).forEach(m=>{const W=S.wk[m].map((x,j)=>k(addD(m,j/3|0))?x:null);W.some(x=>x)?S.wk[m]=W:delete S.wk[m]});Object.keys(S.adj).forEach(m=>{if(m<d0)delete S.adj[m]});
+  if(e.compras){const T=S.tickets.filter(x=>!k(x.d)).map(x=>x.id);S.tickets=S.tickets.filter(x=>k(x.d));S.inv=S.inv.filter(x=>!T.includes(x.tk))}}
  else throw new Error('tipo desconocido: '+t)};
 const inbox=async()=>{const r=await api('/contents/entradas');if(r.status===404)return 0;if(!r.ok)throw errOf(r);
  const L=(await r.json()).filter(f=>f.type==='file'&&f.name.endsWith('.json')&&!S.inbox.includes(f.name)).sort((a,b)=>a.name<b.name?-1:1);let n=0;
