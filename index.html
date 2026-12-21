@@ -469,7 +469,11 @@ const DEF=()=>({v:1,upd:0,
  bf:[{id:'b2',n:'Tostadas con huevo y pavo',k:440,p:34,c:31,g:20},{id:'b1',n:'Porridge con leche',k:590,p:21,c:83,g:18},{id:'b4',n:'Cereales con leche',k:265,p:11,c:45,g:5},{id:'b3',n:'Porridge con yogur',k:620,p:22,c:82,g:22}],
  sups:[{id:'creatina',n:'Creatina',dose:'5 g',k:0,p:0,c:0,g:0,hab:1},{id:'proteina',n:'Proteína',dose:'30 g',k:120,p:24,c:3,g:2,hab:1},{id:'avena',n:'Avena en polvo',dose:'80 g',k:300,p:11,c:52,g:6,hab:0},{id:'pelo',n:'Pastillas del pelo',dose:'Cada día',k:0,p:0,c:0,g:0,hab:0},{id:'vitaminas',n:'Vitaminas',dose:'Cada día',k:0,p:0,c:0,g:0,hab:0}],
  rem:[['Registrar el entreno','Si no lo has hecho',21*60,1],['Marcar las comidas','Antes de dormir',22*60+30,1],['Foto de la comida fuera','Los días marcados como fuera',23*60,1],['Pesarte','Domingos',9*60,1],['Resumen semanal','Domingos',20*60,1],['Creatina sola','Días sin entreno, por la mañana',9*60,1],['Batido post-entreno','Proteína, avena y creatina al acabar',null,1],['Pastillas del pelo y vitaminas','Cada día',10*60,1]]});
-const fix=s=>{const d=DEF();for(const k in d)if(s[k]===undefined)s[k]=d[k];for(const k in d.prof)if(s.prof[k]===undefined)s.prof[k]=d.prof[k];for(let i=s.rem.length;i<d.rem.length;i++)s.rem.push(d.rem[i]);const av=s.sups.find(x=>x.id==='avena');if(av&&av.n==='Avena')av.n='Avena en polvo';d.sups.forEach(x=>{if(!s.sups.some(y=>y.id===x.id))s.sups.push(x)});return s};
+/* aceite al cocinar: no sale en el ticket y es lo que más kcal se escapa. oil = cucharadas (10 g) por tupper; por defecto 1 */
+const OILG=10,OILM={k:884,p:0,c:0,g:100},oilG=(oil,tup)=>OILG*(oil||0)*tup;
+const recTot=(ing,tup,oil)=>{const t={k:0,p:0,c:0,g:0};ing.forEach(x=>{for(const m in t)t[m]+=(+x[m]||0)*x.gr/100});for(const m in t)t[m]+=OILM[m]*oilG(oil,tup)/100;return t};
+const recFix=r=>{if(r.oil===undefined){r.oil=1;r.tot=recTot(r.ing,r.tup,1);r.pt={k:r.tot.k/r.tup,p:r.tot.p/r.tup,c:r.tot.c/r.tup,g:r.tot.g/r.tup}}};
+const fix=s=>{const d=DEF();(s.rec||[]).forEach(recFix);for(const k in d)if(s[k]===undefined)s[k]=d[k];for(const k in d.prof)if(s.prof[k]===undefined)s.prof[k]=d.prof[k];for(let i=s.rem.length;i<d.rem.length;i++)s.rem.push(d.rem[i]);const av=s.sups.find(x=>x.id==='avena');if(av&&av.n==='Avena')av.n='Avena en polvo';d.sups.forEach(x=>{if(!s.sups.some(y=>y.id===x.id))s.sups.push(x)});return s};
 let S;try{S=JSON.parse(localStorage.getItem(KEY));S=S&&S.v?fix(S):DEF()}catch(e){S=DEF()}
 let SY;try{SY=JSON.parse(localStorage.getItem(SKEY))||{}}catch(e){SY={}}
 const saveSY=()=>localStorage.setItem(SKEY,JSON.stringify(SY));
@@ -605,13 +609,17 @@ const applyIn=e=>{const t=e.tipo;
  else if(t==='desayunos'){const L=(e.lista||[]).map(b=>{const o=S.bf.find(x=>b.id&&x.id===b.id)||S.bf.find(x=>x.n.toLowerCase()===String(b.n).toLowerCase()),v={n:String(b.n),k:+b.k||0,p:+b.p||0,c:+b.c||0,g:+b.g||0};if(Array.isArray(b.ing)&&b.ing.length){v.ing=b.ing.map(x=>({n:String(x.n),s:x.s||'ración',pl:x.pl||x.s||'raciones',gr:+x.gr||100,st:+x.st||1,q:+x.q||1,m:(x.m||[0,0,0,0]).map(Number)}));Object.assign(v,ingSum(v.ing))}if(o){Object.assign(o,v);return o}const x={id:b.id&&!bfBy(b.id)?String(b.id):'b'+uid(),...v};S.bf.push(x);return x});if(e.reemplazar&&L.length)S.bf=L}
  else if(t==='peso')addWeight(e.fecha||TD(),+e.kg);
  else if(t==='producto')S.inv.push(invItem(e,'manual'));
+ else if(t==='corregir'){(e.productos||[]).forEach(c=>{const nm=String(c.n||'').toLowerCase(),ids=new Set();S.inv.filter(x=>x.n.toLowerCase()===nm).forEach(x=>{ids.add(x.id);for(const m of['k','p','c','g'])if(c[m]!=null)x[m]=+c[m];if(c.q>0&&x.q>0){x.left=Math.round(x.left*c.q/x.q);x.q=+c.q}});
+  S.rec.forEach(r=>{let ch=0;r.ing.forEach(i=>{if(ids.has(i.i)||i.n.toLowerCase()===nm){for(const m of['k','p','c','g'])if(c[m]!=null)i[m]=+c[m];ch=1}});if(ch){r.tot=recTot(r.ing,r.tup,r.oil??0);r.pt={k:r.tot.k/r.tup,p:r.tot.p/r.tup,c:r.tot.c/r.tup,g:r.tot.g/r.tup}}})})}
  else if(t==='reinicio'){const d0=e.desde||TD(),k=d=>d>=d0;S.w=S.w.filter(x=>k(x.d));S.wo=S.wo.filter(x=>k(x.d));
   Object.keys(S.days).forEach(d=>{if(!k(d))delete S.days[d]});Object.keys(S.wk).forEach(m=>{const W=S.wk[m].map((x,j)=>k(addD(m,j/3|0))?x:null);W.some(x=>x)?S.wk[m]=W:delete S.wk[m]});Object.keys(S.adj).forEach(m=>{if(m<d0)delete S.adj[m]});
   if(e.compras){const T=S.tickets.filter(x=>!k(x.d)).map(x=>x.id);S.tickets=S.tickets.filter(x=>k(x.d));S.inv=S.inv.filter(x=>!T.includes(x.tk))}}
  else throw new Error('tipo desconocido: '+t)};
+/* las entradas «-corregir» se apuntan aparte: una app anterior a la v36 las daba por leídas sin aplicarlas */
+const CORR=n=>/-corregir/.test(n);
 const inbox=async()=>{const r=await api('/contents/entradas');if(r.status===404)return 0;if(!r.ok)throw errOf(r);
- const L=(await r.json()).filter(f=>f.type==='file'&&f.name.endsWith('.json')&&!S.inbox.includes(f.name)).sort((a,b)=>a.name<b.name?-1:1);let n=0;
- for(const f of L){const x=await getFile('entradas/'+f.name);if(!x)continue;try{const j=JSON.parse(x.txt);(Array.isArray(j)?j:[j]).forEach(applyIn);S.inbox.push(f.name);n++}catch(err){console.warn('Entrada no válida',f.name,err);SY.bad=f.name}}
+ const L=(await r.json()).filter(f=>f.type==='file'&&f.name.endsWith('.json')&&!(CORR(f.name)?(S.corr||[]):S.inbox).includes(f.name)).sort((a,b)=>a.name<b.name?-1:1);let n=0;
+ for(const f of L){const x=await getFile('entradas/'+f.name);if(!x)continue;try{const j=JSON.parse(x.txt);(Array.isArray(j)?j:[j]).forEach(applyIn);if(CORR(f.name))(S.corr=S.corr||[]).push(f.name);else S.inbox.push(f.name);n++}catch(err){console.warn('Entrada no válida',f.name,err);SY.bad=f.name}}
  return n};
 const push=async()=>{if(!conn()||!SY.dirty||busy)return;busy=true;const ver=S.upd;drawSyncNote();
  try{for(let a=0;a<3;a++){const b={message:'App · '+new Date().toLocaleString('es-ES'),content:b64e(JSON.stringify(S,null,1))};if(SY.sha)b.sha=SY.sha;
@@ -914,7 +922,7 @@ const drawComida=()=>{const td=TD(),m=planWeek(),D=dayR(td),wd=wkday(td);$('cWee
 $('sug').addEventListener('click',e=>{const b=e.target.closest('[data-s]');if(!b)return;const z=dayW(b.dataset.d).x.find(x=>x.id===b.dataset.id);if(z){z.tent=b.dataset.s==='1';commit();toast(z.tent?'Marcado como tentación':'Entendido, no lo cuento')}});
 $('ticket').addEventListener('click',e=>{if(e.target.closest('[data-inv]'))openFlow(1)});
 $('recipes').addEventListener('click',e=>{const b=e.target.closest('[data-rcp]');if(!b)return;const r=recBy(b.dataset.rcp);
- openSheet(`${shHead(esc(r.n),`${r.tup} tuppers · ${th(r.pt.k)} kcal y ${Math.round(r.pt.p)} g de proteína cada uno`)}<div class="list">${r.ing.map(x=>`<div><span class="sp">${esc(x.n)}</span><span class="sm mute num">${kg(x.gr)}</span></div>`).join('')}</div>
+ openSheet(`${shHead(esc(r.n),`${r.tup} tuppers · ${th(r.pt.k)} kcal y ${Math.round(r.pt.p)} g de proteína cada uno`)}<div class="list">${r.ing.map(x=>`<div><span class="sp">${esc(x.n)}</span><span class="sm mute num">${kg(x.gr)}</span></div>`).join('')}${r.oil?`<div><span class="sp">Aceite al cocinar <span class="mute">(estimado)</span></span><span class="sm mute num">${kg(oilG(r.oil,r.tup))}</span></div>`:''}</div>
   <button class="big" data-f="edit">Editar receta</button>
   <button class="ghost" style="width:100%;margin-top:6px;color:var(--warmt)" data-f="del">Borrar receta y devolver ingredientes</button>`,b2=>{if(b2.dataset.f==='edit'){closeSheet();return editRec(r)}if(b2.dataset.f!=='del')return;
   r.ing.forEach(x=>{const it=S.inv.find(i=>i.id===x.i);if(it)it.left=Math.min(it.q,it.left+x.gr)});for(const k in S.wk)S.wk[k]=S.wk[k].map(v=>v&&v.r===r.id?null:v);S.rec=S.rec.filter(x=>x!==r);closeSheet();commit();toast('Receta borrada')})});
@@ -935,12 +943,12 @@ const FR=[[.25,'Un cuarto'],[1/3,'Un tercio'],[.5,'La mitad'],[2/3,'Dos tercios'
 const LV=x=>x.u&&x.u.g?Array.from({length:Math.max(1,Math.min(12,Math.ceil((x.q||x.u.g)/x.u.g)))},(_,i)=>[(i+1)*x.u.g,(i+1)+' '+(i?x.u.pl||x.u.s:x.u.s)]):FR.map(([f,l])=>[Math.round((x.q||100)*f),l]);
 const lvi=(x,g)=>{const L=LV(x);let b=0;L.forEach((v,i)=>{if(Math.abs(v[0]-g)<Math.abs(L[b][0]-g))b=i});return b};
 const kg=g=>g>=1000?fmt(+(g/1000).toFixed(2))+' kg':Math.round(g)+' g';
-let fl={step:1,name:'',ing:{},tup:4,sel:null,wm:null};
+let fl={step:1,name:'',ing:{},tup:4,oil:1,sel:null,wm:null};
 const invBy=id=>S.inv.find(x=>x.id===id);
-const editRec=r=>{fl.edit=r.id;fl.name=r.n;fl.tup=r.tup;fl.ing={};fl.q='';r.ing.forEach(x=>{if(invBy(x.i))fl.ing[x.i]=(fl.ing[x.i]||0)+x.gr});openFlow(2)};
-const endEdit=()=>{if(fl.edit){fl.edit=null;fl.name='';fl.ing={};fl.tup=4}};
-const macros=()=>{const t=Z();for(const[id,g]of Object.entries(fl.ing)){const x=invBy(id);if(x)add(t,x,g/100)}return t};
-const repeat=id=>{const r=recBy(id);if(!r)return;const av=invAvail();fl.name=r.n;fl.tup=r.tup;fl.ing={};let n=0;
+const editRec=r=>{fl.edit=r.id;fl.name=r.n;fl.tup=r.tup;fl.oil=r.oil??1;fl.ing={};fl.q='';r.ing.forEach(x=>{if(invBy(x.i))fl.ing[x.i]=(fl.ing[x.i]||0)+x.gr});openFlow(2)};
+const endEdit=()=>{if(fl.edit){fl.edit=null;fl.name='';fl.ing={};fl.tup=4;fl.oil=1}};
+const macros=()=>{const t=Z();for(const[id,g]of Object.entries(fl.ing)){const x=invBy(id);if(x)add(t,x,g/100)}if(Object.keys(fl.ing).length)add(t,OILM,oilG(fl.oil,fl.tup)/100);return t};
+const repeat=id=>{const r=recBy(id);if(!r)return;const av=invAvail();fl.name=r.n;fl.tup=r.tup;fl.oil=r.oil??1;fl.ing={};let n=0;
  r.ing.forEach(x=>{const a=x.n.toLowerCase(),it=av.find(i=>i.n.toLowerCase()===a)||av.find(i=>i.n.toLowerCase().split(' ')[0]===a.split(' ')[0]);if(it&&!(it.id in fl.ing)){fl.ing[it.id]=LV(it)[lvi(it,x.gr)][0];n++}});
  openFlow(2);toast(n===r.ing.length?'Cargados los ingredientes de la última vez':`Cargados ${n} de ${r.ing.length} ingredientes: el resto no está en el inventario`)};
 const stepsHd=()=>`<button class="back" data-fx="close">${svg('<path d="M15 5l-7 7 7 7"/>',22)}Comida</button>
@@ -967,6 +975,8 @@ const invSheet=it=>openSheet(`${shHead(it?'Producto':'Añadir producto',it?'':'L
   if(f.f!=='ok')return;const n=fv('fN'),q=num(fv('fQ'));if(!n||!q)return toast('Falta el nombre o la cantidad');
   const v={n,cat:$('fCat').querySelector('.on').dataset.cat,k:num(fv('fK')),p:num(fv('fP')),c:num(fv('fC')),g:num(fv('fG'))};
   if(it){Object.assign(it,v);it.left=q;if(q>it.q)it.q=q}else{const ni=invItem({...v,q},'manual');S.inv.push(ni);if(fl.step===2){const L=LV(ni);fl.ing[ni.id]=L[Math.min(2,L.length-1)][0]}}closeSheet();commit(true);drawFlow()});
+const OILL=['Sin aceite','½ cucharada','1 cucharada','1½ cucharadas','2 cucharadas'];
+const oilRow=()=>{const g=oilG(fl.oil,fl.tup);return`<div><div class="sp"><h3>Aceite al cocinar</h3><div class="sm mute num">${g?`Estimado · ${th(OILM.k*g/100/fl.tup)} kcal por tupper`:'Hervido, al vapor o al microondas'}</div></div><div class="stp fr"><button data-oil="-1" aria-label="Menos aceite">−</button><b>${OILL[fl.oil*2]}</b><button data-oil="1" aria-label="Más aceite">+</button></div></div>`};
 const s2=()=>{const T0=TGT(),t=macros(),pt={k:t.k/fl.tup,p:t.p/fl.tup,c:t.c/fl.tup,g:t.g/fl.tup},r=pt.k/T0,need=Math.round(T0-pt.k),alt=Math.max(1,Math.round(t.k/T0));
  const msg=!Object.keys(fl.ing).length?'Añade ingredientes del inventario.':r<.9?`Te quedas corto: ${th(need)} kcal por debajo de lo que necesita cada comida. ${alt<fl.tup?`Reparte en ${alt} tuppers o añade más hidratos.`:'Añade más hidratos o grasa.'}`:r>1.15?`Va sobrado: ${th(-need)} kcal por encima. Puedes repartir en ${alt} tuppers.`:'Bien ajustado a tu objetivo por comida.';
  const avail=invAvail().filter(x=>!(x.id in fl.ing)),m=planWeek(),nth=S.rec.filter(x=>x.d===m).length+1,ideas=dishes().filter(d=>d.w>=5&&!d.fr).sort((a,b)=>b.w-a.w).slice(0,3);
@@ -976,7 +986,7 @@ const s2=()=>{const T0=TGT(),t=macros(),pt={k:t.k/fl.tup,p:t.p/fl.tup,c:t.c/fl.t
  <label for="rname" class="sm mute">Nombre</label>
  <input id="rname" class="rin" value="${esc(fl.name)}" placeholder="Pollo al curry con arroz" autocomplete="off">
  <h2>Ingredientes</h2>
- <div class="card list flat">${Object.entries(fl.ing).map(([id,g])=>{const x=invBy(id);if(!x)return'';return`<div><div class="sp"><h3>${esc(x.n)}</h3><div class="sm mute num">≈ ${kg(g)} · ${th(x.k*g/100)} kcal</div></div><div class="stp fr"><button data-ing="${id}" data-d="-1" aria-label="Menos ${esc(x.n)}">−</button><b>${LV(x)[lvi(x,g)][1]}</b><button data-ing="${id}" data-d="1" aria-label="Más ${esc(x.n)}">+</button></div></div>`}).join('')||'<p class="empty">Toca los productos de abajo para añadirlos.</p>'}</div>
+ <div class="card list flat">${Object.entries(fl.ing).map(([id,g])=>{const x=invBy(id);if(!x)return'';return`<div><div class="sp"><h3>${esc(x.n)}</h3><div class="sm mute num">≈ ${kg(g)} · ${th(x.k*g/100)} kcal</div></div><div class="stp fr"><button data-ing="${id}" data-d="-1" aria-label="Menos ${esc(x.n)}">−</button><b>${LV(x)[lvi(x,g)][1]}</b><button data-ing="${id}" data-d="1" aria-label="Más ${esc(x.n)}">+</button></div></div>`}).join('')+(Object.keys(fl.ing).length?oilRow():'')||'<p class="empty">Toca los productos de abajo para añadirlos.</p>'}</div>
  <h2>Añadir del inventario</h2>
  <input id="ingQ" class="fi" type="search" placeholder="Buscar producto" autocomplete="off" value="${esc(fl.q||'')}" aria-label="Buscar producto">
  <div id="ingL">${[...new Set([...CATS,...avail.map(x=>x.cat)])].filter(c=>avail.some(x=>x.cat===c)).map(c=>`<div class="icat"><p class="sm mute" style="margin:18px 2px 0">${esc(c)}</p><div class="card list flat">${avail.filter(x=>x.cat===c).map(x=>`<button class="pk" style="padding:13px 0" data-add="${x.id}" data-qn="${esc(nrm(x.n))}"><div class="sp"><h3>${esc(x.n)}</h3><div class="sm mute num">${Math.round(x.k)} kcal · ${fmt(r1(x.p))} g proteína por 100 g · quedan ${kg(x.left)}</div></div><span class="addc" aria-hidden="true">+</span></button>`).join('')}</div></div>`).join('')}
@@ -1032,13 +1042,14 @@ $('c-flow').addEventListener('click',e=>{const b=e.target.closest('button');if(!
  if(d.add){fl.q='';const x=invBy(d.add),L=LV(x);fl.ing[d.add]=L[Math.min(lvi(x,x.left),Math.max(0,L.length>2?2:0))][0];if(fl.ing[d.add]>x.left&&!x.u)fl.ing[d.add]=L[lvi(x,x.left)][0]}
  if(d.idea)return repeat(d.idea);
  if(d.tup)fl.tup=Math.max(1,Math.min(12,fl.tup+ +d.tup));
+ if(d.oil)fl.oil=Math.max(0,Math.min(2,fl.oil+d.oil/2));
  if(d.fx==='save'){const n=fl.name.trim(),ids=Object.keys(fl.ing);if(!n)return toast('Ponle un nombre');if(!ids.length)return toast('Añade algún ingrediente');
   const ed=fl.edit&&recBy(fl.edit);if(ed&&fl.tup<ed.tup-recLeft(ed))return toast(`Ya te has comido ${ed.tup-recLeft(ed)} tuppers: no puede tener menos`);
   if(ed)ed.ing.forEach(x=>{const it=invBy(x.i);if(it)it.left=Math.min(it.q,it.left+x.gr)});
   const t=macros(),ing=ids.map(id=>{const x=invBy(id),gr=fl.ing[id];x.left=Math.max(0,x.left-gr);return{i:id,n:x.n,gr,k:x.k,p:x.p,c:x.c,g:x.g}});
-  if(ed){Object.assign(ed,{n,ing,tup:fl.tup,pt:{k:t.k/fl.tup,p:t.p/fl.tup,c:t.c/fl.tup,g:t.g/fl.tup},tot:t});endEdit();commit(true);closeFlow();render();toast('Receta actualizada');return scrollTo(0,0)}
-  S.rec.push({id:'r'+uid(),n,d:planWeek(),ing,tup:fl.tup,pt:{k:t.k/fl.tup,p:t.p/fl.tup,c:t.c/fl.tup,g:t.g/fl.tup},tot:t});
-  toast(`Receta guardada · ${fl.tup} tuppers`);fl.name='';fl.ing={};fl.sel=null;commit(true);drawFlow();return scrollTo(0,0)}
+  if(ed){Object.assign(ed,{n,ing,tup:fl.tup,oil:fl.oil,pt:{k:t.k/fl.tup,p:t.p/fl.tup,c:t.c/fl.tup,g:t.g/fl.tup},tot:t});endEdit();commit(true);closeFlow();render();toast('Receta actualizada');return scrollTo(0,0)}
+  S.rec.push({id:'r'+uid(),n,d:planWeek(),ing,tup:fl.tup,oil:fl.oil,pt:{k:t.k/fl.tup,p:t.p/fl.tup,c:t.c/fl.tup,g:t.g/fl.tup},tot:t});
+  toast(`Receta guardada · ${fl.tup} tuppers`);fl.name='';fl.ing={};fl.oil=1;fl.sel=null;commit(true);drawFlow();return scrollTo(0,0)}
  if(d.wm){fl.wm=d.wm;fl.sel=null}
  if(d.sel)fl.sel=d.sel;
  if(d.sl){const i=+d.sl,w=wkW(fl.wm),cur=sKey(w[i]);
@@ -1170,7 +1181,7 @@ const drawWidget=()=>{const td=TD(),t=intake(td),G=S.prof,tw=S.wo.filter(w=>w.d=
 
 /* ARRANQUE */
 /* ACTUALIZACIONES */
-const APPV=35;let updV=0;
+const APPV=36;let updV=0;
 const hardUpd=async()=>{try{for(const r of await navigator.serviceWorker.getRegistrations())await r.unregister()}catch(e){}try{for(const k of await caches.keys())await caches.delete(k)}catch(e){}location.replace(location.pathname+'?u='+Date.now()+location.hash)};
 const verChk=async()=>{try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});return +(await r.json()).v||0}catch(e){return 0}};
 const chkUpd=async()=>{const v=await verChk();if(v>APPV){updV=v;drawVer();if($('ov').hidden&&sessionStorage.getItem('deporte.upd')!==String(v)){sessionStorage.setItem('deporte.upd',v);hardUpd()}}};
