@@ -49,7 +49,7 @@ h3{margin:0;font-family:"DM Serif",Georgia,serif;font-size:18px;font-weight:400;
 .pill{display:inline-flex;align-items:center;gap:6px;min-height:38px;padding:0 15px;border-radius:999px;border:1px solid var(--line);background:var(--card);font-size:15px;font-weight:500}
 .pill.on{background:var(--sel);color:var(--acc);border-color:var(--selb)}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
-.list>.bfr{flex-wrap:wrap;row-gap:12px}.bfr>.chips{flex-basis:100%}.bfr .pill{min-height:40px}
+
 .big{display:block;width:100%;min-height:54px;border-radius:16px;background:var(--acc);color:var(--acct);font-weight:600;font-size:17px;margin-top:16px}
 .ghost{min-height:44px;padding:0 16px;border-radius:12px;background:var(--fill);font-weight:500;font-size:15px}
 .seg{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);background:var(--fill);border-radius:12px;padding:3px;margin-bottom:14px}
@@ -677,8 +677,6 @@ const act=d=>logged(d)||S.wo.some(w=>w.d===d);
 const streak=()=>{const td=TD();let d=act(td)?td:addD(td,-1),n=0,g=0;while(g++<400){if(act(d))n++;else if(wkday(d))break;d=addD(d,-1)}return n};
 /* desayuno: tus habituales a un toque; el más usado primero */
 const bfOrd=()=>{const n={},td=TD();Object.entries(S.days).forEach(([d,D])=>{const r=D.m&&D.m[0]&&D.m[0].ref;if(r&&d>=addD(td,-60))n[r]=(n[r]||0)+1});return S.bf.map((b,i)=>[b,n[b.id]||0,i]).sort((a,b)=>b[1]-a[1]||a[2]-b[2]).map(x=>x[0])};
-const bfRow=(d,info)=>`<div class="bfr"><div class="sp"><h3>Desayuno</h3><div class="sm mute">${info?'Tenías previsto '+esc(info.n.toLowerCase())+'. Toca el que tomes.':'¿Cuál ha sido hoy? Un toque y queda apuntado.'}</div></div>
- <div class="chips">${bfOrd().map(b=>`<button class="pill ${info&&info.ref===b.id?'on':''}" data-eb="${b.id}">${esc(b.n)} <span class="num" style="opacity:.6">${th(b.k)}</span></button>`).join('')}<button class="pill" data-ob="1" style="color:var(--mute)">+ Otro</button></div></div>`;
 const eatBf=(d,id)=>{const b=bfBy(id);if(!b)return;const D=dayW(d);D.m[0]={n:b.n,k:b.k,p:b.p,c:b.c,g:b.g,ref:b.id};if(wkday(d))wkW(mon(d))[dow(d)*3]={b:b.id};commit();toast(`Desayuno: ${b.n.toLowerCase()} · ${th(b.k)} kcal`)};
 const otherBf=d=>openSheet(`${shHead('Otro desayuno','Lo apunto hoy y, si quieres, lo guardo entre tus habituales.')}
  <label class="lbl" for="fN">Qué has desayunado</label><input id="fN" class="fi" autofocus>
@@ -694,15 +692,15 @@ const mealRows=(d,hoy)=>{const D=dayR(d);let h='';for(let i=0;i<3;i++){const x=D
   else if(info&&info.out){sub='Fuera · mándame la foto del plato';act=`<button class="ghost" data-man="${i}">A mano</button>`}
   else if(info){sub=`${esc(info.n)}${v.r?', 1 tupper':''} · ${th(info.k)} kcal`;act=hoy?`<button class="ghost" data-mt="${i}">Marcar</button>`:`<button class="chk" data-mt="${i}" aria-pressed="false" aria-label="${MEAL[i]} hecha"><i>${check}</i></button>`}
   else{sub='Sin plan';act=`<button class="ghost" data-pick="${i}">Elegir</button>`}
-  if(i===0&&!x&&!(info&&info.out)){h+=bfRow(d,info);continue}
+  if(i===0&&!x&&!(info&&info.out)){sub=info?'Previsto: '+esc(info.n.toLowerCase()):'Sin apuntar';act=`<button class="ghost" data-pick="0">Elegir</button>`}
   h+=`<div><div class="sp"><h3>${MEAL[i]}</h3><div class="sm mute">${sub}</div></div>${act}</div>`}
  D.x.forEach(x=>h+=`<div><div class="sp"><h3>${x.tent?'Tentación':'Extra'}</h3><div class="sm mute">${esc(x.n)} · ${th(x.k)} kcal</div></div><button class="ghost" style="color:var(--mute)" data-rmx="${x.id}">Quitar</button></div>`);
  return h};
 const mealClick=e=>{const b=e.target.closest('button');if(!b)return;const d=TD(),x=b.dataset;
- if(x.eb)eatBf(d,x.eb);else if(x.ob)otherBf(d);else if(x.mt)markMeal(d,+x.mt);else if(x.pick)pickMeal(d,+x.pick);else if(x.man)manualSheet(d,+x.man);
+ if(x.mt)markMeal(d,+x.mt);else if(x.pick)pickMeal(d,+x.pick);else if(x.man)manualSheet(d,+x.man);
  else if(x.rmx){const D=dayW(d);D.x=D.x.filter(z=>z.id!==x.rmx);commit();toast('Quitado')}};
 $('meals').addEventListener('click',mealClick);$('plan').addEventListener('click',mealClick);
-const pickMeal=(d,i)=>{const m=mon(d),R=S.rec.filter(r=>r.tup-eaten(r.id)>0);const opts=i===0?bfOrd().map(b=>['b:'+b.id,b.n,b.k]):R.map(r=>['r:'+r.id,r.n+' · 1 tupper',r.pt.k]);
+const pickMeal=(d,i)=>{const m=mon(d),R=S.rec.filter(r=>r.tup-eaten(r.id)>0);const pv=i===0&&slotOf(d,0),opts=i===0?bfOrd().sort((a,b)=>(pv&&b.id===pv.b)-(pv&&a.id===pv.b)).map(b=>['b:'+b.id,b.n+(pv&&b.id===pv.b?' · previsto':''),b.k]):R.map(r=>['r:'+r.id,r.n+' · 1 tupper',r.pt.k]);
  openSheet(`${shHead(MEAL[i],longD(d))}${opts.map(o=>`<button class="pk" data-o="${o[0]}"><span class="sp"><b>${esc(o[1])}</b></span><span class="sm mute num">${th(o[2])} kcal</span></button>`).join('')||'<p class="empty">'+(i===0?'Sin desayunos guardados.':'No hay tuppers en la nevera.')+'</p>'}
   <button class="pk" data-o="o"><span class="ok">${svg(camI,20)}</span><span class="sp"><b>${OUTL[i]}</b><div class="sm mute">Mándame la foto del plato en el chat de Claude</div></span></button>
   ${i===0?'<button class="pk" data-o="otro"><span class="sp"><b>Otro desayuno</b><div class="sm mute">Escríbelo y, si quieres, guárdalo como habitual</div></span></button>':'<button class="pk" data-o="man"><span class="sp"><b>Apuntar a mano</b><div class="sm mute">Nombre, calorías y proteína</div></span></button>'}`,
@@ -1152,7 +1150,7 @@ const drawWidget=()=>{const td=TD(),t=intake(td),G=S.prof,tw=S.wo.filter(w=>w.d=
 
 /* ARRANQUE */
 /* ACTUALIZACIONES */
-const APPV=32;let updV=0;
+const APPV=33;let updV=0;
 const hardUpd=async()=>{try{for(const r of await navigator.serviceWorker.getRegistrations())await r.unregister()}catch(e){}try{for(const k of await caches.keys())await caches.delete(k)}catch(e){}location.replace(location.pathname+'?u='+Date.now()+location.hash)};
 const verChk=async()=>{try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});return +(await r.json()).v||0}catch(e){return 0}};
 const chkUpd=async()=>{const v=await verChk();if(v>APPV){updV=v;drawVer();if($('ov').hidden&&sessionStorage.getItem('deporte.upd')!==String(v)){sessionStorage.setItem('deporte.upd',v);hardUpd()}}};
