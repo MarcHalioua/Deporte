@@ -107,14 +107,15 @@ input[type=range]{width:100%;accent-color:var(--acc);height:32px}
 .rpe span{display:block;width:100%;border-radius:6px;background:var(--fill);transition:background .2s}
 .rpe button.on span{background:var(--acc2)}.rpe button.cur span{background:var(--acc)}
 .chk{width:44px;height:44px;display:grid;place-items:center;flex:none}
-.chk i{width:28px;height:28px;border-radius:50%;border:1.5px solid var(--line);display:grid;place-items:center;color:transparent}
-.chk.on i{background:var(--acc);border-color:var(--acc);color:var(--card)}
+.chk i{width:24px;height:24px;border-radius:8px;border:1.5px solid color-mix(in srgb,var(--acc) 26%,var(--line));display:grid;place-items:center;color:transparent;transition:background .2s,border-color .2s,color .2s}
+.chk i svg{width:16px;height:16px;stroke-width:2.1}
+.chk.on i{background:color-mix(in srgb,var(--acc) 22%,var(--card));border-color:transparent;color:var(--acc)}
 .sups .sg+.sg{margin-top:26px}
 .sups .sgh{display:flex;align-items:flex-end;gap:12px;padding:0 2px 8px}
 .sups .su{display:flex;align-items:center;gap:14px;width:100%;text-align:left;padding:10px 2px;border-top:1px solid var(--line)}
 .sups .si{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;flex:none;background:var(--fill);color:var(--mute);transition:background .2s,color .2s}
 .sups b{display:block;font-weight:600;font-size:16px;line-height:1.3}.sups small{display:block;font-size:13px;color:var(--mute);line-height:1.35}
-.sups .chk{width:32px;height:32px}.sups .chk i{transition:background .2s,border-color .2s}
+.sups .chk{width:32px;height:32px}
 .sups .su.on .si{background:color-mix(in srgb,var(--acc) 14%,transparent);color:var(--acc)}
 .sups .sg.off .sgh{opacity:.6}.sups .su.off{opacity:.5}
 .airy .card.flat{background:none;border:0;border-radius:0;padding:16px 2px;border-top:1px solid var(--line)}
@@ -188,7 +189,7 @@ a.back{text-decoration:none}
 .wrow{display:flex;justify-content:space-between;font-size:11px;margin-top:auto;padding-top:4px}.wrow+.wrow{margin-top:2px}
 .wcol{flex:1;display:flex;flex-direction:column;min-width:0}
 [hidden]{display:none!important}
-@media (prefers-reduced-motion:reduce){.sw,.sw i{transition:none}.toast,.mus,.kinds button,.rpe span,.sups .si,.sups .chk i{transition:none}}
+@media (prefers-reduced-motion:reduce){.sw,.sw i{transition:none}.toast,.mus,.kinds button,.rpe span,.sups .si,.chk i{transition:none}}
 .ov{position:fixed;inset:0;z-index:30;background:rgba(12,18,22,.38);display:flex;align-items:flex-end;justify-content:center}
 .sheet{width:100%;max-width:440px;max-height:88vh;overflow:auto;overscroll-behavior:contain;background:var(--bg);border-radius:24px 24px 0 0;padding:20px calc(20px + env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom)) calc(20px + env(safe-area-inset-left));box-shadow:0 -8px 30px rgba(0,0,0,.15)}
 .sheet h2.q{font-size:26px;margin-bottom:6px}
@@ -725,7 +726,7 @@ function edClick(b){const E=ED,x=b.dataset,y=scrollOf();
  drawEd();$('sheet').scrollTop=y}
 const scrollOf=()=>$('sheet').scrollTop;
 const mealRows=(d,hoy)=>{const D=dayR(d);let h='';for(let i=0;i<3;i++){const x=D.m[i],v=slotOf(d,i),info=slotInfo(v,i);let sub,act;
-  if(x){sub=`${esc(x.n)} · ${th(x.k)} kcal`;act=hoy?`<button class="ok chk" data-mt="${i}" aria-label="Desmarcar ${MEAL[i]}">${check}</button>`:`<button class="chk on" data-mt="${i}" aria-pressed="true" aria-label="${MEAL[i]} hecha"><i>${check}</i></button>`}
+  if(x){sub=`${esc(x.n)} · ${th(x.k)} kcal`;act=hoy?`<button class="chk on" data-mt="${i}" aria-pressed="true" aria-label="Desmarcar ${MEAL[i]}"><i>${check}</i></button>`:`<button class="chk on" data-mt="${i}" aria-pressed="true" aria-label="${MEAL[i]} hecha"><i>${check}</i></button>`}
   else if(info&&info.out){sub='Fuera · mándame la foto del plato';act=`<button class="ghost" data-man="${i}">A mano</button>`}
   else if(info){sub=`${esc(info.n)}${v.r?', 1 tupper':''} · ${th(info.k)} kcal`;act=hoy?`<button class="ghost" data-mt="${i}">Marcar</button>`:`<button class="chk" data-mt="${i}" aria-pressed="false" aria-label="${MEAL[i]} hecha"><i>${check}</i></button>`}
   else{sub='Sin plan';act=`<button class="ghost" data-pick="${i}">Elegir</button>`}
@@ -1194,7 +1195,7 @@ const drawWidget=()=>{const td=TD(),t=intake(td),G=S.prof,tw=S.wo.filter(w=>w.d=
 
 /* ARRANQUE */
 /* ACTUALIZACIONES */
-const APPV=38;let updV=0;
+const APPV=39;let updV=0;
 const hardUpd=async()=>{try{for(const r of await navigator.serviceWorker.getRegistrations())await r.unregister()}catch(e){}try{for(const k of await caches.keys())await caches.delete(k)}catch(e){}location.replace(location.pathname+'?u='+Date.now()+location.hash)};
 const verChk=async()=>{try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});return +(await r.json()).v||0}catch(e){return 0}};
 const chkUpd=async()=>{const v=await verChk();if(v>APPV){updV=v;drawVer();if($('ov').hidden&&sessionStorage.getItem('deporte.upd')!==String(v)){sessionStorage.setItem('deporte.upd',v);hardUpd()}}};
