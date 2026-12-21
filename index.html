@@ -615,9 +615,11 @@ const applyIn=e=>{const t=e.tipo;
   Object.keys(S.days).forEach(d=>{if(!k(d))delete S.days[d]});Object.keys(S.wk).forEach(m=>{const W=S.wk[m].map((x,j)=>k(addD(m,j/3|0))?x:null);W.some(x=>x)?S.wk[m]=W:delete S.wk[m]});Object.keys(S.adj).forEach(m=>{if(m<d0)delete S.adj[m]});
   if(e.compras){const T=S.tickets.filter(x=>!k(x.d)).map(x=>x.id);S.tickets=S.tickets.filter(x=>k(x.d));S.inv=S.inv.filter(x=>!T.includes(x.tk))}}
  else throw new Error('tipo desconocido: '+t)};
+/* las entradas «-corregir» se apuntan aparte: una app anterior a la v36 las daba por leídas sin aplicarlas */
+const CORR=n=>/-corregir/.test(n);
 const inbox=async()=>{const r=await api('/contents/entradas');if(r.status===404)return 0;if(!r.ok)throw errOf(r);
- const L=(await r.json()).filter(f=>f.type==='file'&&f.name.endsWith('.json')&&!S.inbox.includes(f.name)).sort((a,b)=>a.name<b.name?-1:1);let n=0;
- for(const f of L){const x=await getFile('entradas/'+f.name);if(!x)continue;try{const j=JSON.parse(x.txt);(Array.isArray(j)?j:[j]).forEach(applyIn);S.inbox.push(f.name);n++}catch(err){console.warn('Entrada no válida',f.name,err);SY.bad=f.name}}
+ const L=(await r.json()).filter(f=>f.type==='file'&&f.name.endsWith('.json')&&!(CORR(f.name)?(S.corr||[]):S.inbox).includes(f.name)).sort((a,b)=>a.name<b.name?-1:1);let n=0;
+ for(const f of L){const x=await getFile('entradas/'+f.name);if(!x)continue;try{const j=JSON.parse(x.txt);(Array.isArray(j)?j:[j]).forEach(applyIn);if(CORR(f.name))(S.corr=S.corr||[]).push(f.name);else S.inbox.push(f.name);n++}catch(err){console.warn('Entrada no válida',f.name,err);SY.bad=f.name}}
  return n};
 const push=async()=>{if(!conn()||!SY.dirty||busy)return;busy=true;const ver=S.upd;drawSyncNote();
  try{for(let a=0;a<3;a++){const b={message:'App · '+new Date().toLocaleString('es-ES'),content:b64e(JSON.stringify(S,null,1))};if(SY.sha)b.sha=SY.sha;
