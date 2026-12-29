@@ -346,7 +346,7 @@ const wkTxt=(m,n=6)=>{const a=pd(m),b=pd(addD(m,n));return a.getMonth()===b.getM
 const agoD=n=>n<=0?'Hoy':n===1?'Ayer':'Hace '+n+' días';
 const nowMin=()=>{const d=new Date();return d.getHours()*60+d.getMinutes()};
 
-/* Desde la v41 el peso corporal (S.w) tampoco se muestra; se conserva. */
+/* Desde la v41 el peso corporal (S.w) tampoco se muestra, ni la altura (S.prof.h) desde la v42; se conservan. */
 /* Desde la v40 la app no lleva comida. Lo que ya había en datos.json (inv, tickets, rec, wk, bf, adj y m/x de cada día) se conserva tal cual, sin mostrarlo. */
 /* ESTADO: copia local en el iPhone + datos.json en el repositorio privado */
 const KEY='deporte.datos',SKEY='deporte.sync';
@@ -427,19 +427,14 @@ calfB:[[72,306],[67,322],[67,342],[72,358],[79,360],[85,350],[89,334],[89,316],[
 const R=(x,y,w,h)=>({r:[x,y,w,h]});
 const F=[['hombro',PT.dF],['pecho',PT.pec],['biceps',PT.bi],['antebrazo',PT.fa],['abs',PT.obl],['abs',R(86,119,12,18)],['abs',R(86,140,12,18)],['abs',R(86,161,12,18)],['abs',R(88,182,10,18)],['cuadriceps',PT.quad],['cuadriceps',PT.vm],['gemelo',PT.calfF],['gemelo',PT.tib]];
 const B=[['trapecio',PT.trap],['hombro',PT.dF],['triceps',PT.bi],['antebrazo',PT.fa],['espalda',PT.lat],['lumbar',PT.low],['gluteo',PT.glu],['isquios',PT.ham],['gemelo',PT.calfB]];
-/* dónde va el número de series de cada músculo, una sola vez por vista */
-const NP={f:{hombro:[141.5,95],pecho:[117,98],biceps:[145,130],antebrazo:[154,176],abs:[108,149],cuadriceps:[118,246],gemelo:[125.5,340]},
-b:{trapecio:[109,82],hombro:[141.5,95],triceps:[145,130],antebrazo:[154,176],espalda:[117,134],lumbar:[108,185],gluteo:[116,221],isquios:[118,268],gemelo:[122,333]}};
-const nInk={up:'var(--acct)',stable:'light-dark(#18212a,#fff)',down:'#18212a'};
 const hatch=id=>`<pattern id="${id}" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="5" height="5" fill="var(--skin)"/><rect width="2.2" height="5" fill="var(--warm)"/></pattern>`;
 let hN=0;
 const body=(side,opt={})=>{const parts=side==='f'?F:B;
  const hid='rayado'+(++hN),stF=k=>idle(k)&&(opt.only||S.wo.length)?`url(#${hid})`:idle(k)?'var(--none)':col[MS[k].s],own=!opt.fill&&!opt.today;
  const fill=opt.fill||(opt.today?k=>opt.today.includes(k)?'var(--acc)':'var(--none)':opt.only?k=>k===opt.only?stF(k):'var(--none)':stF);
- const nums=opt.sets?Object.entries(NP[side]).filter(([k])=>MS[k].sets>0).map(([k,[x,y]])=>`<text x="${x}" y="${y}" fill="${nInk[MS[k].s]}" font-size="9" font-weight="700" text-anchor="middle" dominant-baseline="central" pointer-events="none" class="num" aria-hidden="true">${MS[k].sets}</text>`).join(''):'';
  const attr=k=>opt.tap?`class="mus" data-k="${k}" tabindex="0" role="button" aria-label="${MUS[k]}${opt.sets?`: ${stxt[MS[k].s].toLowerCase()}, ${MS[k].sets} series en 7 días`:''}"`:'';
  const sh=parts.map(([k,g])=>g.r?[[k,g.r],[k,[200-g.r[0]-g.r[2],g.r[1],g.r[2],g.r[3]]]].map(([k,[x,y,w,h]])=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="4.5" fill="${fill(k)}" ${attr(k)}/>`).join(''):`<path d="${cr(g)}" fill="${fill(k)}" ${attr(k)}/><path d="${cr(mp(g))}" fill="${fill(k)}" ${attr(k)}/>`).join('');
- return `<svg viewBox="22 4 156 414" ${opt.w?`width="${opt.w}"`:''} role="img" aria-label="Silueta ${side==='f'?'de frente':'de espaldas'}"><path d="${SIL}" fill="var(--skin)" stroke="var(--line)" stroke-width="1.2" stroke-linejoin="round"/>${own?`<defs>${hatch(hid)}</defs>`:''}${sh}${nums}</svg>`};
+ return `<svg viewBox="22 4 156 414" ${opt.w?`width="${opt.w}"`:''} role="img" aria-label="Silueta ${side==='f'?'de frente':'de espaldas'}"><path d="${SIL}" fill="var(--skin)" stroke="var(--line)" stroke-width="1.2" stroke-linejoin="round"/>${own?`<defs>${hatch(hid)}</defs>`:''}${sh}</svg>`};
 
 /* HOJA INFERIOR (formularios y selectores) */
 let SH=null;
@@ -645,7 +640,7 @@ $('save').addEventListener('click',()=>{const ex=dr.t===0?dr.ex.map(e=>({n:e.n,m
 /* PROGRESO */
 let side='f';
 const drawBody=()=>{$('side').innerHTML=[['f','Frente'],['b','Espalda']].map(([k,l])=>`<button class="${k===side?'on':''}" data-sd="${k}">${l}</button>`).join('');$('bigBody').innerHTML=body(side,{tap:1,sets:1});
- $('pLeg').innerHTML=['up','stable','down'].map(s=>`<span><i class="dot" style="background:${col[s]}"></i>${stxt[s]}</span>`).join('')+'<span><i class="dot idle"></i>Sin entrenar</span><span>Número: series en 7 días</span>'};
+ $('pLeg').innerHTML=['up','stable','down'].map(s=>`<span><i class="dot" style="background:${col[s]}"></i>${stxt[s]}</span>`).join('')+'<span><i class="dot idle"></i>Sin entrenar</span>'};
 $('side').addEventListener('click',e=>{const b=e.target.closest('[data-sd]');if(b){side=b.dataset.sd;drawBody()}});
 const drawProg=()=>{drawBody();const td=TD(),ups=MK.filter(k=>MS[k].s==='up'),downs=MK.filter(k=>MS[k].s==='down'),any=MK.some(k=>MS[k].s!=='none');
  const nm=a=>lst(a.map((k,i)=>i?MUS[k].toLowerCase():MUS[k]));
@@ -700,12 +695,10 @@ const drawPolRow=()=>{const st=PL.st;$('polRow').innerHTML=`<div class="sp"><h3>
 $('polRow').addEventListener('click',e=>{if(e.target.closest('[data-pol]'))polConn()});
 const drawAjustes=()=>{drawPolRow();$('sync').innerHTML=conn()?`<div><div class="sp"><h3>Guardado en GitHub</h3><div class="sm mute">${esc(SY.repo)} · ${SY.err?'sin sincronizar: '+SY.err:'sincronizado '+agoT(SY.last)}</div></div><button class="ghost" data-sy="now">Sincronizar</button></div><div><h3 class="sp">Clave de acceso</h3><button class="ghost" style="color:var(--mute)" data-sy="conn">Cambiar</button></div>`
   :`<div><div class="sp"><h3>Solo en este iPhone</h3><div class="sm mute">Conecta tu repositorio privado para no perder nada si cambias de móvil.</div></div><button class="ghost" data-sy="conn">Conectar</button></div>`;
- $('prof').innerHTML=`<div><h3 class="sp">Altura</h3><div class="stp"><button data-h="-1" aria-label="Menos altura">−</button><b class="num">${S.prof.h} cm</b><button data-h="1" aria-label="Más altura">+</button></div></div>
-  <div><h3 class="sp">Objetivo</h3><span>Ganar músculo</span></div>`;
+ $('prof').innerHTML=`<div><h3 class="sp">Objetivo</h3><span>Ganar músculo</span></div>`;
  const tdy=S.prof.tdays||[];$('tdays').innerHTML=DN.map((d,i)=>`<button class="pill ${tdy.includes(i)?'on':''}" data-td="${i}" aria-pressed="${tdy.includes(i)}">${d.slice(0,3)}</button>`).join('');
 };
 $('sync').addEventListener('click',e=>{const b=e.target.closest('[data-sy]');if(!b)return;if(b.dataset.sy==='conn')connSheet();else sync(true).then(drawAjustes)});
-$('prof').addEventListener('click',e=>{const b=e.target.closest('[data-h]');if(b){S.prof.h+=+b.dataset.h;commit()}});
 $('tdays').addEventListener('click',e=>{const b=e.target.closest('[data-td]');if(!b)return;const i=+b.dataset.td,t=S.prof.tdays||[];S.prof.tdays=(t.includes(i)?t.filter(x=>x!==i):[...t,i]).sort();commit()});
 $('expData').addEventListener('click',()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S,null,1)],{type:'application/json'}));a.download=`deporte-${TD()}.json`;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)});
 $('impData').addEventListener('click',()=>$('impFile').click());
@@ -723,7 +716,7 @@ const drawWidget=()=>{const td=TD(),tw=S.wo.filter(w=>w.d===td),D=dayR(td),tr=tr
 
 /* ARRANQUE */
 /* ACTUALIZACIONES */
-const APPV=41;let updV=0;
+const APPV=42;let updV=0;
 const hardUpd=async()=>{try{for(const r of await navigator.serviceWorker.getRegistrations())await r.unregister()}catch(e){}try{for(const k of await caches.keys())await caches.delete(k)}catch(e){}location.replace(location.pathname+'?u='+Date.now()+location.hash)};
 const verChk=async()=>{try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});return +(await r.json()).v||0}catch(e){return 0}};
 const chkUpd=async()=>{const v=await verChk();if(v>APPV){updV=v;drawVer();if($('ov').hidden&&sessionStorage.getItem('deporte.upd')!==String(v)){sessionStorage.setItem('deporte.upd',v);hardUpd()}}};
