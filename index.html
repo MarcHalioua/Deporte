@@ -59,9 +59,10 @@ h3{margin:0;font-family:"DM Serif",Georgia,serif;font-size:18px;font-weight:400;
 .ok{color:var(--acc)}.num{font-variant-numeric:tabular-nums}
 .k{font-family:"DM Serif",Georgia,serif;font-size:32px;font-weight:400;letter-spacing:-.01em;line-height:1.1}
 .hero{display:grid;grid-template-columns:96px minmax(0,1fr);gap:18px;align-items:center}
-.week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));text-align:center;margin-top:14px;font-size:12px;color:var(--mute)}
+.week{display:grid;align-items:start;grid-template-columns:repeat(7,minmax(0,1fr));text-align:center;margin-top:14px;font-size:12px;color:var(--mute)}
 .week i{display:block;width:8px;height:8px;border-radius:50%;margin:8px auto 0;background:var(--none)}
-.week i.d{background:var(--acc)}.week .t{color:var(--ink);font-weight:600}
+.week i.d{background:var(--acc)}.week i.p{background:none;border:1.5px solid var(--acc)}.week i.r{height:2px;border-radius:1px;margin:11px auto 3px;background:var(--mute)}
+.plr{display:flex;align-items:center;gap:12px;min-height:60px;padding:8px 2px;border-top:1px solid var(--line)}.plr .seg{margin:0;width:190px;flex:none}.week .t{color:var(--ink);font-weight:600}
 .set{display:grid;grid-template-columns:40px minmax(0,1fr) minmax(0,1fr) 44px;gap:8px;align-items:center;padding:5px 0;font-size:15px}
 .set.h{color:var(--mute);font-size:12px;padding-bottom:0}
 .set .v{background:var(--fill);border-radius:10px;min-height:40px;display:grid;place-items:center;font-weight:500}
@@ -196,8 +197,9 @@ a.back{text-decoration:none}
  <a class="sumb" href="#ajustes" id="hConn" hidden><span class="sp"><b>Guarda tus datos en GitHub</b><span class="sm mute">Para no perder nada si cambias de móvil</span></span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></a>
  <a class="sumb" href="#resumen" id="hSum" hidden><span class="sp"><b>Tu resumen semanal está listo</b><span class="sm mute">Cada domingo a las 20:00</span></span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></a>
  <div class="card flat">
-  <div class="row"><h3>Esta semana</h3><span class="sp"></span><span class="sm mute" id="streak"></span></div>
+  <div class="row"><h3 id="wkT"></h3><span class="sp"></span><span class="sm mute" id="streak"></span><button class="stpb" id="wkGo" style="margin:-8px 0"></button></div>
   <div class="week" id="week"></div>
+  <div class="row" style="margin-top:6px"><span class="sm mute sp" id="wkN"></span><button class="cta" id="wkP">Planificar</button></div>
  </div>
  <div class="card flat" id="hPol" hidden></div>
 
@@ -291,8 +293,6 @@ a.back{text-decoration:none}
  <div class="card list flat" id="sync"></div>
  <h2>Perfil</h2>
  <div class="card list flat" id="prof"></div>
- <h2>Días de entreno</h2>
- <div class="card flat"><div class="chips" id="tdays"></div></div>
  <h2>Conexiones</h2>
  <div class="card list flat">
   <div id="polRow"></div>
@@ -364,11 +364,14 @@ const nowMin=()=>{const d=new Date();return d.getHours()*60+d.getMinutes()};
 /* ESTADO: copia local en el iPhone + datos.json en el repositorio privado */
 const KEY='deporte.datos',SKEY='deporte.sync';
 const DEF=()=>({v:1,upd:0,
- prof:{h:181,tdays:[0,1,2,3]},
+ prof:{h:181},
  w:[],wo:[],days:{},inbox:[],exc:[],
  sups:[{id:'creatina',n:'Creatina',dose:'5 g',k:0,p:0,c:0,g:0,hab:1},{id:'proteina',n:'Proteína',dose:'1 scoop · 28 g',k:100,p:22,c:1.5,g:0.6,hab:1},{id:'avena',n:'Avena en polvo',dose:'2 scoops · 86 g',k:334,p:9.4,c:59,g:6.7,hab:0},{id:'pelo',n:'Pastillas del pelo',dose:'Cada día',k:0,p:0,c:0,g:0,hab:0},{id:'vitaminas',n:'Vitaminas',dose:'Cada día',k:0,p:0,c:0,g:0,hab:0}],supV:2,
  rem:[['Registrar el entreno','Si no lo has hecho',21*60,1],['Marcar las comidas','Antes de dormir',22*60+30,1],['Foto de la comida fuera','Los días marcados como fuera',23*60,1],['Pesarte','Domingos',9*60,1],['Resumen semanal','Domingos',20*60,1],['Creatina sola','Días sin entreno, por la mañana',9*60,1],['Batido post-entreno','Proteína, avena y creatina al acabar',null,1],['Pastillas del pelo y vitaminas','Cada día',10*60,1]]});
-const fix=s=>{const d=DEF(),mig=!s.supV;for(const k in d)if(s[k]===undefined)s[k]=d[k];for(const k in d.prof)if(s.prof[k]===undefined)s.prof[k]=d.prof[k];for(let i=s.rem.length;i<d.rem.length;i++)s.rem.push(d.rem[i]);const av=s.sups.find(x=>x.id==='avena');if(av&&av.n==='Avena')av.n='Avena en polvo';d.sups.forEach(x=>{if(!s.sups.some(y=>y.id===x.id))s.sups.push(x)});if(mig){['proteina','avena'].forEach(id=>{const o=s.sups.find(x=>x.id===id),n=d.sups.find(x=>x.id===id);o&&Object.assign(o,{dose:n.dose,k:n.k,p:n.p,c:n.c,g:n.g})});s.supV=2}return s};
+/* v46: ya no hay días de entreno por defecto. Los días anteriores al cambio conservan lo que marcaba el patrón, para no alterar sus recuentos; del 30/12/2026 en adelante, sin elección = sin decidir */
+const PLAN0='2026-12-30';
+const migPlan=s=>{const t=s.prof.tdays;if(!t)return;for(let d=[...Object.keys(s.days),...s.wo.map(w=>w.d),PLAN0].sort()[0];d<PLAN0;d=addD(d,1)){const D=s.days[d]||(s.days[d]={m:[null,null,null],sup:[],x:[]});if(D.plan===undefined)D.plan=t.includes(dow(d))?1:0}delete s.prof.tdays};
+const fix=s=>{const d=DEF(),mig=!s.supV;for(const k in d)if(s[k]===undefined)s[k]=d[k];for(const k in d.prof)if(s.prof[k]===undefined)s.prof[k]=d.prof[k];for(let i=s.rem.length;i<d.rem.length;i++)s.rem.push(d.rem[i]);const av=s.sups.find(x=>x.id==='avena');if(av&&av.n==='Avena')av.n='Avena en polvo';d.sups.forEach(x=>{if(!s.sups.some(y=>y.id===x.id))s.sups.push(x)});if(mig){['proteina','avena'].forEach(id=>{const o=s.sups.find(x=>x.id===id),n=d.sups.find(x=>x.id===id);o&&Object.assign(o,{dose:n.dose,k:n.k,p:n.p,c:n.c,g:n.g})});s.supV=2}migPlan(s);return s};
 let S;try{S=JSON.parse(localStorage.getItem(KEY));S=S&&S.v?fix(S):DEF()}catch(e){S=DEF()}
 let SY;try{SY=JSON.parse(localStorage.getItem(SKEY))||{}}catch(e){SY={}}
 const saveSY=()=>localStorage.setItem(SKEY,JSON.stringify(SY));
@@ -380,7 +383,12 @@ const commit=(quiet)=>{S.upd=Date.now();persist();SY.dirty=1;saveSY();clearTimeo
 const dayR=d=>S.days[d]||{m:[null,null,null],sup:[],x:[]};
 const dayW=d=>{const D=S.days[d]||(S.days[d]={m:[null,null,null],sup:[],x:[]});D.m=D.m||[null,null,null];D.sup=D.sup||[];D.x=D.x||[];return D};
 const SHAKE=['proteina','avena','creatina'];
-const trainDay=d=>S.wo.some(w=>w.d===d)||(S.prof.tdays||[]).includes(dow(d));
+/* plan de cada fecha: 1 entreno, 0 descanso, sin valor = sin decidir. Un entreno registrado manda sobre el plan */
+const planD=d=>dayR(d).plan;
+const setPlan=(d,v)=>{const D=dayW(d);if(D.plan===v)delete D.plan;else D.plan=v;commit()};
+const didT=d=>S.wo.some(w=>w.d===d);
+const trainDay=d=>didT(d)||planD(d)===1;
+const undec=d=>!didT(d)&&planD(d)===undefined;
 const supFor=d=>trainDay(d)?SHAKE:['creatina'];
 const PILLS=['pelo','vitaminas'];
 /* ENTRENOS: récords y fuerza estimada (Epley) */
@@ -538,7 +546,7 @@ $('tabs').innerHTML=T.map(([k,l])=>`<a href="#${k}" data-k="${k}">${svg(I[k])}${
 const XV=['resumen','ajustes','widget'];
 const route=()=>{const k=(location.hash||'#hoy').slice(1);const v=T.some(t=>t[0]===k)||XV.includes(k)?k:'hoy';XV.forEach(x=>{$('v-'+x).hidden=x!==v});
  T.forEach(([x])=>{$('v-'+x).hidden=x!==v});document.querySelectorAll('#tabs a').forEach(a=>a.classList.toggle('on',a.dataset.k===v||(v==='resumen'||v==='ajustes'||v==='widget')&&a.dataset.k==='hoy'));
- closeDet();closeSheet();if(v==='entreno')openE();if(v==='ejercicios'){xI=null;xAll=false;drawX()}if(v==='resumen'){rwOff=0;drawRes()}scrollTo(0,0)};
+ closeDet();closeSheet();if(wkOff){wkOff=0;drawHoy()}if(v==='entreno')openE();if(v==='ejercicios'){xI=null;xAll=false;drawX()}if(v==='resumen'){rwOff=0;drawRes()}scrollTo(0,0)};
 addEventListener('hashchange',route);
 
 /* HOY */
@@ -550,13 +558,26 @@ $('supAll').addEventListener('click',()=>{const td=TD(),D=dayW(td);D.sup=[...new
 const supExp=d=>[...supFor(d),...PILLS];
 const supRow=(s,on,off)=>`<button class="su${on?' on':''}${off?' off':''}" data-u="${s.id}" aria-pressed="${on}"><span class="si">${svg(supI[s.id]||supI.creatina,20)}</span><span class="sp"><b>${esc(s.n)}</b>${s.dose==='Cada día'?'':`<small class="num">${esc(s.dose)}</small>`}</span><span class="chk${on?' on':''}"><i>${check}</i></span></button>`;
 const supTiles=d=>{const D=dayR(d),tr=trainDay(d),by=id=>S.sups.find(s=>s.id===id),known=[...SHAKE,...PILLS],extra=S.sups.filter(s=>!known.includes(s.id)).map(s=>s.id);
- const G=tr?[{t:'Batido',sub:'Al acabar de entrenar',ids:SHAKE},{t:'Cada día',ids:[...PILLS,...extra]}]:[{t:'Hoy',sub:'Creatina sola por la mañana, con agua',ids:['creatina',...PILLS,...extra]},{t:'Batido',sub:'Solo días de entreno',ids:SHAKE.filter(id=>id!=='creatina'),off:1}];
+ const G=tr?[{t:'Batido',sub:'Al acabar de entrenar',ids:SHAKE},{t:'Cada día',ids:[...PILLS,...extra]}]:[{t:'Hoy',sub:'Creatina sola por la mañana, con agua',ids:['creatina',...PILLS,...extra]},{t:'Batido',sub:undec(d)?'Si entrenas':'Solo días de entreno',ids:SHAKE.filter(id=>id!=='creatina'),off:1}];
  return G.map(g=>{const L=g.ids.map(by).filter(Boolean),n=L.filter(s=>D.sup.includes(s.id)).length;
   const r=g.off&&!n?'':n===L.length?'Hecho':`${n} de ${L.length}`;
   return`<div class="sg${g.off?' off':''}"><div class="sgh"><div class="sp"><h3>${g.t}</h3>${g.sub?`<div class="sm mute">${g.sub}</div>`:''}</div><span class="sm mute num">${r}</span></div>${L.map(s=>{const on=D.sup.includes(s.id);return supRow(s,on,g.off&&!on)}).join('')}</div>`}).join('')};
 const togSup=(d,id)=>{const D=dayW(d);D.sup=D.sup.includes(id)?D.sup.filter(x=>x!==id):[...D.sup,id];commit()};
-const daySups=d=>{const D=dayR(d),n=D.sup.length,e=Math.max(supExp(d).length,n);openSheet(`${shHead(longD(d),`${trainDay(d)?'Día de entreno':'Día sin entreno'} · ${n} de ${e} tomados`)}<div class="sups">${supTiles(d)}</div>`,b=>{if(b.dataset.u){togSup(d,b.dataset.u);daySups(d)}})};
-$('week').addEventListener('click',e=>{const b=e.target.closest('[data-wd]');if(b&&!b.disabled)daySups(b.dataset.wd)});
+const planSeg=d=>`<div class="seg" role="group" aria-label="${longD(d)}">${[[1,'Entreno'],[0,'Descanso']].map(([v,l])=>{const on=planD(d)===v;return`<button class="${on?'on':''}" data-pl="${v}" data-pd="${d}" aria-pressed="${on}">${l}</button>`}).join('')}</div>`;
+const keepY=f=>{const y=$('sheet').scrollTop;f();$('sheet').scrollTop=y};
+const daySheet=d=>{const td=TD(),fu=d>td,n=dayR(d).sup.length,e=Math.max(supExp(d).length,n),W=S.wo.filter(w=>w.d===d);
+ const sel=W.length?`<div class="row" style="padding:4px 2px 0"><div class="sp"><h3>${esc(W.map(woTitle).join(' + '))}</h3><div class="sm mute">Entreno registrado</div></div><span class="ok">${check}</span></div>`
+  :`<h3 style="margin:4px 2px 10px">${d<td?'¿Era día de entreno?':d===td?'¿Entrenas hoy?':'¿Vas a entrenar?'}</h3>${planSeg(d)}<p class="sm mute" style="margin:-4px 2px 0">${undec(d)?'Sin decidir.':'Toca otra vez tu elección para dejarlo sin decidir.'}</p>`;
+ openSheet(`${shHead(longD(d))}${sel}${fu?'':`<div class="row" style="margin:26px 2px 10px"><h2 class="sp" style="margin:0">Suplementos</h2><span class="sm mute num">${n} de ${e} tomados</span></div><div class="sups">${supTiles(d)}</div>`}`,
+ b=>{if(b.dataset.u)togSup(d,b.dataset.u);else if(b.dataset.pl!==undefined)setPlan(d,+b.dataset.pl);else return;keepY(()=>daySheet(d))})};
+/* toda la semana de una vez: un toque por día, de hoy en adelante */
+const planSheet=m=>{const td=TD(),L=[...Array(7)].map((_,i)=>addD(m,i)).filter(d=>d>=td);
+ openSheet(`${shHead(m>td?'Semana que viene':'Esta semana','Lo que no toques queda sin decidir.')}${L.map(d=>`<div class="plr"><div class="sp"><b style="font-weight:600">${DN[dow(d)]}</b><div class="sm mute">${d===td?'Hoy':pd(d).getDate()+' '+MN[pd(d).getMonth()].slice(0,3)}</div></div>${didT(d)?`<span class="ok">Entreno hecho</span>`:planSeg(d)}</div>`).join('')}`,
+ b=>{if(b.dataset.pl===undefined)return;setPlan(b.dataset.pd,+b.dataset.pl);keepY(()=>planSheet(m))})};
+let wkOff=0;
+$('wkP').addEventListener('click',()=>planSheet(addD(mon(TD()),7*wkOff)));
+$('wkGo').addEventListener('click',()=>{wkOff=wkOff?0:1;drawHoy()});
+$('week').addEventListener('click',e=>{const b=e.target.closest('[data-wd]');if(b&&!b.disabled)daySheet(b.dataset.wd)});
 $('sups').addEventListener('click',e=>{const b=e.target.closest('[data-u]');if(!b)return;togSup(TD(),b.dataset.u)});
 const drawHolPol=td=>{const P=PL.d;if(!P){$('hPol').hidden=true;return}const a=(P.act||{})[td],s=(P.sleep||{})[td],r=(P.rech||{})[td],ex=polEx(td);
  const rows=[];if(a)rows.push(['Hoy',`${th(a.steps||0)} pasos`,`${th(a.akcal||0)} kcal activas`]);
@@ -571,9 +592,14 @@ const drawHoy=()=>{const td=TD(),D=dayR(td),tw=S.wo.filter(w=>w.d===td);$('hDate
   $('hWo').innerHTML=`<div class="sm mute">Entreno de hoy</div><div class="k" style="font-size:24px;margin:2px 0 6px">${esc(tw.map(woTitle).join(' + '))}</div><div class="sm"><span class="ok">● Hecho</span> <span class="mute">· ${min} min · esfuerzo ${Math.max(...tw.map(x=>x.rpe||0))}/10</span></div>${pr?`<div style="margin-top:10px"><span class="tag">${pr} ${pr>1?'récords':'récord'}</span></div>`:''}`}
  else $('hWo').innerHTML=`<div class="sm mute">Entreno de hoy</div><div class="k" style="font-size:24px;margin:2px 0 4px">Sin registrar</div><a class="cta" href="#entreno">Registrar entreno</a>`;
  $('hConn').hidden=conn();$('hSum').hidden=!((dow(td)===6&&nowMin()>=S.rem[4][2])||dow(td)===0);
- const m=mon(td),d0=[...Object.keys(S.days),...S.wo.map(w=>w.d),td].sort()[0];$('week').innerHTML=['L','M','X','J','V','S','D'].map((d,i)=>{const x=addD(m,i),fu=x>td||x<d0,n=dayR(x).sup.length,e=Math.max(supExp(x).length,n);
-  return`<button class="${x===td?'t':''}" data-wd="${x}"${fu?' disabled':''} aria-label="${longD(x)}">${d}<i class="${S.wo.some(w=>w.d===x)?'d':''}"></i><span class="ws num${!fu&&n>=e?' ok':''}">${fu?'':n+'/'+e}</span></button>`}).join('');
- drawHolPol(td);const st=streak();$('streak').textContent=st>1?`Racha de ${st} días`:st===1?'1 día registrado':'';
+ const m=addD(mon(td),7*wkOff),d0=[...Object.keys(S.days),...S.wo.map(w=>w.d),td].sort()[0],wk=[...Array(7)].map((_,i)=>addD(m,i));
+ $('week').innerHTML=wk.map((x,i)=>{const fu=x>td,no=x<d0,n=dayR(x).sup.length,e=Math.max(supExp(x).length,n),did=didT(x),tr=!no&&trainDay(x);
+  return`<button class="${x===td?'t':''}" data-wd="${x}"${no?' disabled':''} aria-label="${longD(x)}: ${no?'sin datos':did?'entreno hecho':tr?'día de entreno':undec(x)?'sin decidir':'descanso'}${fu||no?'':`, ${n} de ${e} suplementos`}">${'LMXJVSD'[i]}<i class="${did?'d':tr?'p':no||undec(x)?'':'r'}"></i><span class="ws num${!fu&&n>=e?' ok':''}">${fu||no?'':n+'/'+e}</span></button>`}).join('');
+ const nd=wk.filter(didT).length,np=wk.filter(x=>x>=d0&&trainDay(x)).length,nu=wk.filter(x=>x>=td&&undec(x)).length;
+ $('wkT').textContent=wkOff?'Semana que viene':'Esta semana';
+ $('wkN').textContent=[np?(wkOff?`${np} ${np>1?'entrenos previstos':'entreno previsto'}`:`${nd} de ${np} ${np>1?'entrenos hechos':'entreno hecho'}`):nu===7?'':'Sin entrenos previstos',nu===7?'Semana sin decidir':nu?`${nu} ${nu>1?'días':'día'} sin decidir`:''].filter(Boolean).join(' · ');
+ $('wkGo').innerHTML=svg(wkOff?'<path d="M15 5l-7 7 7 7"/>':'<path d="M9 5l7 7-7 7"/>',20);$('wkGo').setAttribute('aria-label',wkOff?'Volver a esta semana':'Ver la semana que viene');
+ drawHolPol(td);const st=streak();$('streak').textContent=wkOff?'':st>1?`Racha de ${st} días`:st===1?'1 día registrado':'';
  const sf=supFor(td),tr=trainDay(td),allOn=sf.every(id=>D.sup.includes(id));
  $('supAll').textContent=tr?'Batido tomado':'Creatina tomada';$('supAll').hidden=allOn;
  $('sups').innerHTML=supTiles(td)};
@@ -790,10 +816,8 @@ $('polRow').addEventListener('click',e=>{if(e.target.closest('[data-pol]'))polCo
 const drawAjustes=()=>{drawPolRow();$('sync').innerHTML=conn()?`<div><div class="sp"><h3>Guardado en GitHub</h3><div class="sm mute">${esc(SY.repo)} · ${SY.err?'sin sincronizar: '+SY.err:'sincronizado '+agoT(SY.last)}</div></div><button class="ghost" data-sy="now">Sincronizar</button></div><div><h3 class="sp">Clave de acceso</h3><button class="ghost" style="color:var(--mute)" data-sy="conn">Cambiar</button></div>`
   :`<div><div class="sp"><h3>Solo en este iPhone</h3><div class="sm mute">Conecta tu repositorio privado para no perder nada si cambias de móvil.</div></div><button class="ghost" data-sy="conn">Conectar</button></div>`;
  $('prof').innerHTML=`<div><h3 class="sp">Objetivo</h3><span>Ganar músculo</span></div>`;
- const tdy=S.prof.tdays||[];$('tdays').innerHTML=DN.map((d,i)=>`<button class="pill ${tdy.includes(i)?'on':''}" data-td="${i}" aria-pressed="${tdy.includes(i)}">${d.slice(0,3)}</button>`).join('');
 };
 $('sync').addEventListener('click',e=>{const b=e.target.closest('[data-sy]');if(!b)return;if(b.dataset.sy==='conn')connSheet();else sync(true).then(drawAjustes)});
-$('tdays').addEventListener('click',e=>{const b=e.target.closest('[data-td]');if(!b)return;const i=+b.dataset.td,t=S.prof.tdays||[];S.prof.tdays=(t.includes(i)?t.filter(x=>x!==i):[...t,i]).sort();commit()});
 $('expData').addEventListener('click',()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S,null,1)],{type:'application/json'}));a.download=`deporte-${TD()}.json`;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)});
 $('impData').addEventListener('click',()=>$('impFile').click());
 $('impFile').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;let j;try{j=JSON.parse(await f.text())}catch(err){return toast('Ese archivo no es una copia válida')}if(!j||!j.v)return toast('Ese archivo no es una copia válida');
@@ -810,7 +834,7 @@ const drawWidget=()=>{const td=TD(),tw=S.wo.filter(w=>w.d===td),D=dayR(td),tr=tr
 
 /* ARRANQUE */
 /* ACTUALIZACIONES */
-const APPV=45;let updV=0;
+const APPV=46;let updV=0;
 const hardUpd=async()=>{try{for(const r of await navigator.serviceWorker.getRegistrations())await r.unregister()}catch(e){}try{for(const k of await caches.keys())await caches.delete(k)}catch(e){}location.replace(location.pathname+'?u='+Date.now()+location.hash)};
 const verChk=async()=>{try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});return +(await r.json()).v||0}catch(e){return 0}};
 const chkUpd=async()=>{const v=await verChk();if(v>APPV){updV=v;drawVer();if($('ov').hidden&&sessionStorage.getItem('deporte.upd')!==String(v)){sessionStorage.setItem('deporte.upd',v);hardUpd()}}};
