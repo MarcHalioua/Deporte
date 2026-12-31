@@ -17,7 +17,6 @@
 <link rel="preload" href="fonts/dm-serif-display-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/dm-sans-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <style>
-<style>
 @font-face{font-family:"DM Serif";src:url(fonts/dm-serif-display-latin-400-normal.woff2) format("woff2");font-weight:400;font-display:swap}
 @font-face{font-family:"DM Sans";src:url(fonts/dm-sans-latin-wght-normal.woff2) format("woff2");font-weight:100 1000;font-display:swap}
 :root{color-scheme:light dark;
@@ -182,9 +181,25 @@ a.back{text-decoration:none}
 .stpb{width:44px;height:44px;border-radius:50%;border:1px solid var(--line);display:grid;place-items:center;color:var(--acc)}
 .week button{background:none;border:0;padding:4px 0;font:inherit;color:inherit;cursor:pointer}.week button:disabled{cursor:default}
 .week .ws{display:block;margin-top:6px;min-height:13px;font-size:11px;color:var(--mute)}.week .ws.ok{color:var(--acc);font-weight:600}
+/* PANTALLA DE CARGA (v47): el logo del icono; se va sola a los 1,8 s aunque falle el resto del código */
+.spl{position:fixed;inset:0;z-index:50;display:grid;place-items:center;background:#2f4b5c;fill:#f5f4f1;animation:spOut .4s 1.8s both}
+.spl.off{display:none}.spl svg{width:168px;overflow:visible}
+.spl .bar{transform-origin:256px 256px;animation:spBar .45s both cubic-bezier(.2,.7,.2,1)}
+.spl .l,.spl .r{animation:spDisc .5s both cubic-bezier(.2,.8,.2,1)}.spl .l{--x:-90px}.spl .r{--x:90px}.spl .in{animation-delay:.35s}.spl .ex{animation-delay:.7s}
+@keyframes spBar{from{transform:scaleX(0)}}@keyframes spDisc{from{opacity:0;transform:translateX(var(--x))}40%{opacity:1}}@keyframes spOut{to{opacity:0;visibility:hidden}}
+@media (prefers-reduced-motion:reduce){.spl rect{animation:none!important}}
 </style>
 </head>
 <body>
+<div class="spl" id="spl" aria-hidden="true"><svg viewBox="88 150 336 212"><rect class="bar" x="150" y="245" width="212" height="23"/><rect class="in l" x="142" y="181" width="39" height="151" rx="19.5"/><rect class="in r" x="332" y="181" width="39" height="151" rx="19.5"/><rect class="ex l" x="98" y="208" width="31" height="96" rx="15.5"/><rect class="ex r" x="383" y="208" width="31" height="96" rx="15.5"/></svg></div>
+<script>
+/* sale al abrir y al volver tras más de 30 min; no tras una actualización (?u=) ni al volver de Polar (?code= / ?error=) */
+{const e=document.getElementById('spl'),M=[...document.querySelectorAll('meta[name=theme-color]')],C=M.map(m=>m.content),q=new URLSearchParams(location.search);let t0=0;
+const tint=on=>M.forEach((m,i)=>m.content=on?'#2f4b5c':C[i]),end=()=>{e.classList.add('off');tint(0)},play=()=>{e.classList.remove('off');tint(1)};
+e.addEventListener('animationend',x=>{if(x.target===e)end()});e.addEventListener('click',end);
+['u','code','error'].some(k=>q.has(k))?end():play();
+document.addEventListener('visibilitychange',()=>{if(document.hidden)t0=Date.now();else if(t0&&Date.now()-t0>18e5)play()})}
+</script>
 <main class="app">
 
 <!-- HOY -->
@@ -834,7 +849,7 @@ const drawWidget=()=>{const td=TD(),tw=S.wo.filter(w=>w.d===td),D=dayR(td),tr=tr
 
 /* ARRANQUE */
 /* ACTUALIZACIONES */
-const APPV=46;let updV=0;
+const APPV=47;let updV=0;
 const hardUpd=async()=>{try{for(const r of await navigator.serviceWorker.getRegistrations())await r.unregister()}catch(e){}try{for(const k of await caches.keys())await caches.delete(k)}catch(e){}location.replace(location.pathname+'?u='+Date.now()+location.hash)};
 const verChk=async()=>{try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});return +(await r.json()).v||0}catch(e){return 0}};
 const chkUpd=async()=>{const v=await verChk();if(v>APPV){updV=v;drawVer();if($('ov').hidden&&sessionStorage.getItem('deporte.upd')!==String(v)){sessionStorage.setItem('deporte.upd',v);hardUpd()}}};
